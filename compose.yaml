@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: 'postgres:17-alpine'
+    container_name: cakelight-postgres
+    environment:
+      - 'POSTGRES_DB=cakelight_db'
+      - 'POSTGRES_USER=postgres'
+      - 'POSTGRES_PASSWORD=milka'
+    ports:
+      - '5433:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

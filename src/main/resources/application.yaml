@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: cakelightmanagementsystem
+  docker:
+    compose:
+      lifecycle-management: start_only
+      file:
+        compose.yaml
+#      Setting to start_only tells Spring boot to start docker but never stop it
+
+gg:
+  jte:
+    development-mode: true
