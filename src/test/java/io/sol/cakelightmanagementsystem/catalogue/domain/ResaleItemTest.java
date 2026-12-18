@@ -82,4 +82,23 @@ class ResaleItemTest {
 
         assertThrows(IllegalArgumentException.class, () -> item.decreaseStock(15));
     }
+
+    @Test
+    @DisplayName("Distinct unsaved resale items should not compare equal")
+    void shouldNotTreatUnsavedItemsAsEqual() {
+        ResaleItem first = validItem();
+        ResaleItem second = validItem();
+
+        assertNotEquals(first, second);
+        assertEquals(first, first);
+    }
+
+    private ResaleItem validItem() {
+        return ResaleItem.builder()
+                .name("Birthday Candle")
+                .sellingPriceUgx(new BigDecimal("2000"))
+                .stockQuantity(5)
+                .active(true)
+                .build();
+    }
 }

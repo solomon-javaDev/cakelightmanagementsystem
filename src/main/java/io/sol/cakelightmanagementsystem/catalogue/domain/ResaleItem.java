@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
+import org.hibernate.Hibernate;
 
 import java.math.BigDecimal;
 
@@ -20,7 +21,6 @@ import java.math.BigDecimal;
 @Table(name = "resale_items")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@EqualsAndHashCode(of = "id")
 public class ResaleItem {
 
     /** Database-generated primary key identifying this resale catalogue item. */
@@ -133,5 +133,22 @@ public class ResaleItem {
     /** Marks this resale item as available for sale. */
     public void activate() {
         this.active = true;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (other == null || Hibernate.getClass(this) != Hibernate.getClass(other)) {
+            return false;
+        }
+        ResaleItem that = (ResaleItem) other;
+        return id != null && id.equals(that.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Hibernate.getClass(this).hashCode();
     }
 }

@@ -11,8 +11,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -35,6 +36,7 @@ class ProductControllerTest {
     private CatalogueService catalogueService;
 
     @Test
+    @WithMockUser(roles = "OWNER")
     @DisplayName("GET /products should return products view with catalogue data")
     void shouldReturnProductsViewWithModelAttributes() throws Exception {
 
@@ -67,7 +69,7 @@ class ProductControllerTest {
                 .willReturn(List.of(candle));
 
         // Act: Send HTTP GET request
-        mockMvc.perform(get("/products/list"))
+        mockMvc.perform(get("/products"))
 
                 // Assert: Verify HTTP response
                 .andExpect(status().isOk())

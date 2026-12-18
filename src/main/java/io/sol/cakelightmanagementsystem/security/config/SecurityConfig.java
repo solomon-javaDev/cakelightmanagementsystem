@@ -4,6 +4,7 @@ import io.sol.cakelightmanagementsystem.security.service.CustomUserDetailsServic
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -32,7 +33,6 @@ public class SecurityConfig {
     public DaoAuthenticationProvider authenticationProvider() {
         DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider(userDetailsService);
         authProvider.setPasswordEncoder(passwordEncoder());
-        authProvider.setHideUserNotFoundExceptions(false);
         return authProvider;
     }
 
@@ -48,16 +48,28 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/css/**", "/js/**", "/images/**", "/webjars/**").permitAll()
                 .requestMatchers("/login", "/register", "/forgot-password", "/reset-password").permitAll()
-                .requestMatchers("/products/**").permitAll()
+                .requestMatchers("/oxbow/**").permitAll()
+                .requestMatchers(
+                        "/veriport/login",
+                        "/veriport/login-error",
+                        "/veriport/register",
+                        "/veriport/forgot-password",
+                        "/veriport/forgot-password-sent",
+                        "/veriport/reset-password",
+                        "/veriport/reset-password-expired"
+                ).permitAll()
+                .requestMatchers(HttpMethod.GET, "/products/**").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                .requestMatchers("/portal/**").hasRole("STAFF") // or authenticated staff
-                .anyRequest().permitAll()
+                .requestMatchers("/portal/**", "/veriport/**")
+                .hasAnyRole("OWNER", "MANAGER", "BAKER", "SALES", "INVENTORY")
+                .anyRequest().authenticated()
             )
             .formLogin(form -> form
-                .loginPage("/login")
-                .loginProcessingUrl("/login")
+                .loginPage("/veriport/login")
+                .loginProcessingUrl("/veriport/overview.html")
+                .usernameParameter("email")
                 .defaultSuccessUrl("/products/list", false)
-                .failureUrl("/login?error=true")
+                .failureUrl("/veriport/login?error=true")
                 .permitAll()
             )
             .logout(logout -> logout

@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   application:
     name: cakelightmanagementsystem
   docker:
@@ -7,7 +9,17 @@ spring:
       file:
         compose.yaml
 #      Setting to start_only tells Spring boot to start docker but never stop it
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
 
 gg:
   jte:
     development-mode: true
+
+app:
+  bootstrap-owner:
+    full-name: ${APP_INITIAL_OWNER_NAME:}
+    email: ${APP_INITIAL_OWNER_EMAIL:}
+    password: ${APP_INITIAL_OWNER_PASSWORD:}

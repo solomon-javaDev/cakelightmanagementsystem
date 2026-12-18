@@ -69,6 +69,9 @@ public class User {
     }
 
     public void recordFailedLogin(Instant now, int maxAttempts, int lockoutMinutes) {
+        if (lockedUntil != null && !lockedUntil.isAfter(now)) {
+            resetFailedLogins();
+        }
         this.failedLogins++;
         if (this.failedLogins >= maxAttempts) {
             this.lockedUntil = now.plusSeconds((long) lockoutMinutes * 60);

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <rect width="1000" height="1000" fill="#7f8488"/>
+  <ellipse cx="500" cy="850" rx="170" ry="24" fill="#000" opacity=".2"/>
+  <rect x="380" y="380" width="240" height="470" rx="26" fill="#c9ccce"/>
+  <rect x="380" y="560" width="240" height="30" fill="#aeb2b5"/>
+  <rect x="470" y="300" width="60" height="90" rx="10" fill="#aeb2b5"/>
+  <rect x="500" y="270" width="230" height="30" rx="15" fill="#3b3d3f"/>
+  <circle cx="730" cy="285" r="34" fill="#6b4a2e"/>
+</svg>

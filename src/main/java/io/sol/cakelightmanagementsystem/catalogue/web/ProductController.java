@@ -14,6 +14,11 @@ public class ProductController {
 
     private final CatalogueService catalogueService;
 
+    @GetMapping
+    public String listProductsAtRoot(Model model) {
+        return listProducts(model);
+    }
+
     @GetMapping("/list")
     public String listProducts(Model model) {
         model.addAttribute("cakeSpecifications", catalogueService.getActiveCakeSpecifications());

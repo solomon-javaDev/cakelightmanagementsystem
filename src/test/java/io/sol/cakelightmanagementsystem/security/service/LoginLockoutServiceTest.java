@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
@@ -53,6 +54,24 @@ class LoginLockoutServiceTest {
         loginLockoutService.recordLoginSuccess("baker@cakelight.com");
 
         assertThat(user.getFailedLogins()).isZero();
+        assertThat(user.getLockedUntil()).isNull();
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    @DisplayName("Should start a fresh failure count after the lock expires")
+    void shouldResetFailedCountAfterLockExpires() {
+        User user = User.builder()
+                .email("baker@cakelight.com")
+                .failedLogins(LoginLockoutService.MAX_FAILED_ATTEMPTS)
+                .lockedUntil(Instant.now().minusSeconds(1))
+                .build();
+
+        given(userRepository.findByEmail("baker@cakelight.com")).willReturn(Optional.of(user));
+
+        loginLockoutService.recordLoginFailure("baker@cakelight.com");
+
+        assertThat(user.getFailedLogins()).isEqualTo(1);
         assertThat(user.getLockedUntil()).isNull();
         verify(userRepository).save(user);
     }

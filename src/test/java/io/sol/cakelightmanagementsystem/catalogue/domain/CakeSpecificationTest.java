@@ -97,4 +97,27 @@ class CakeSpecificationTest {
         spec.deactivate();
         assertFalse(spec.isActive());
     }
+
+    @Test
+    @DisplayName("Distinct unsaved specifications should not compare equal")
+    void shouldNotTreatUnsavedSpecificationsAsEqual() {
+        CakeSpecification first = validSpecification();
+        CakeSpecification second = validSpecification();
+
+        assertNotEquals(first, second);
+        assertEquals(first, first);
+    }
+
+    private CakeSpecification validSpecification() {
+        return CakeSpecification.builder()
+                .name("Standard 8-Inch Round Vanilla")
+                .shape(CakeShape.ROUND)
+                .dimension("8-inch")
+                .tierCount(1)
+                .baseFlavor("Vanilla")
+                .basePriceUgx(new BigDecimal("30000"))
+                .supportedIcingTypes(Set.of(IcingType.BUTTERCREAM))
+                .active(true)
+                .build();
+    }
 }

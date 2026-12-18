@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+  <rect width="800" height="800" fill="#e9e4dc"/>
+  <g transform="translate(210 230) rotate(20)"><ellipse rx="46" ry="62" fill="#5b3a26"/><path d="M0 -50 C18 -20 -18 20 0 50" fill="none" stroke="#2a1d15" stroke-width="6" stroke-linecap="round"/></g>
+  <g transform="translate(360 180) rotate(-30)"><ellipse rx="46" ry="62" fill="#4e3121"/><path d="M0 -50 C18 -20 -18 20 0 50" fill="none" stroke="#2a1d15" stroke-width="6" stroke-linecap="round"/></g>
+  <g transform="translate(520 260) rotate(50)"><ellipse rx="46" ry="62" fill="#62402b"/><path d="M0 -50 C18 -20 -18 20 0 50" fill="none" stroke="#2a1d15" stroke-width="6" stroke-linecap="round"/></g>
+  <g transform="translate(280 400) rotate(-10)"><ellipse rx="46" ry="62" fill="#553623"/><path d="M0 -50 C18 -20 -18 20 0 50" fill="none" stroke="#2a1d15" stroke-width="6" stroke-linecap="round"/></g>
+  <g transform="translate(450 420) rotate(35)"><ellipse rx="46" ry="62" fill="#4a2f20"/><path d="M0 -50 C18 -20 -18 20 0 50" fill="none" stroke="#2a1d15" stroke-width="6" stroke-linecap="round"/></g>
+  <g transform="translate(610 450) rotate(-40)"><ellipse rx="46" ry="62" fill="#5b3a26"/><path d="M0 -50 C18 -20 -18 20 0 50" fill="none" stroke="#2a1d15" stroke-width="6" stroke-linecap="round"/></g>
+  <g transform="translate(200 560) rotate(60)"><ellipse rx="46" ry="62" fill="#4e3121"/><path d="M0 -50 C18 -20 -18 20 0 50" fill="none" stroke="#2a1d15" stroke-width="6" stroke-linecap="round"/></g>
+  <g transform="translate(380 600) rotate(-25)"><ellipse rx="46" ry="62" fill="#62402b"/><path d="M0 -50 C18 -20 -18 20 0 50" fill="none" stroke="#2a1d15" stroke-width="6" stroke-linecap="round"/></g>
+  <g transform="translate(560 620) rotate(15)"><ellipse rx="46" ry="62" fill="#553623"/><path d="M0 -50 C18 -20 -18 20 0 50" fill="none" stroke="#2a1d15" stroke-width="6" stroke-linecap="round"/></g>
+</svg>
