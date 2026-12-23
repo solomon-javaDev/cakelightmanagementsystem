@@ -50,8 +50,8 @@ public class SecurityConfig {
                 .requestMatchers("/login", "/register", "/forgot-password", "/reset-password").permitAll()
                 .requestMatchers("/products/**").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                .requestMatchers("/portal/**").hasRole("STAFF") // or authenticated staff
-                .anyRequest().permitAll()
+                .requestMatchers("/veriport/**").hasAnyRole("OWNER","MANAGER","BAKER","SALES","INVENTORY") // or authenticated staff
+                .anyRequest().authenticated()
             )
             .formLogin(form -> form
                 .loginPage("/login")
