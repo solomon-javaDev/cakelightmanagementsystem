@@ -766,7 +766,8 @@ public record OxbowModel(
 			String name,
 			String street,
 			String street2, // or empty
-			String cityLine) { // city, state and ZIP code
+			String cityLine
+	) { // city, state and ZIP code
 
 		/** A copy with {@code name} changed. */
 		public Address withName(String name) {

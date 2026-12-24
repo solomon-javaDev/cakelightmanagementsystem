@@ -45,7 +45,7 @@
       <main class="page page-account" id="main">
         <div class="account">
           !{var form = model.signIn();}
-          <form class="account-form" method="post" action="orders.html" novalidate>@for(var field : csrf.entrySet())<input type="hidden" name="${field.getKey()}" value="${field.getValue()}">@endfor
+          <form class="account-form" method="post" action="/login" novalidate>@for(var field : csrf.entrySet())<input type="hidden" name="${field.getKey()}" value="${field.getValue()}">@endfor
             <h1 class="account-title">Sign in</h1>
             <p class="account-lede">See your orders, follow a parcel and check out with your address filled in.</p>
             @if(!form.notice().isEmpty())<p class="notice notice-success" role="status">${form.notice()}</p>@endif

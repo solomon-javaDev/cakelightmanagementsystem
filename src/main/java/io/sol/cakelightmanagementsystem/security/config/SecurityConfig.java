@@ -22,6 +22,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
+    private final CustomAuthenticationSuccessHandler authenticationSuccessHandler;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -46,17 +47,31 @@ public class SecurityConfig {
         http
             .authenticationProvider(authenticationProvider())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/css/**", "/js/**", "/images/**", "/webjars/**").permitAll()
-                .requestMatchers("/login", "/register", "/forgot-password", "/reset-password").permitAll()
-                .requestMatchers("/products/**").permitAll()
-                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                .requestMatchers("/veriport/**").hasAnyRole("OWNER","MANAGER","BAKER","SALES","INVENTORY") // or authenticated staff
-                .anyRequest().authenticated()
+                    .requestMatchers("/css/**", "/js/**", "/images/**", "/webjars/**", "/*.css", "/*.js", "/oxbow.css", "/veriport.css").permitAll()
+                    .requestMatchers("/login", "/register", "/forgot-password", "/reset-password").permitAll()
+                    .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+
+                    // oxbow orders require customer authentication
+                    .requestMatchers(
+                            "/oxbow/account/**",
+                            "/oxbow/checkout/**",
+                            "/oxbow/orders/**"
+                    ).hasRole("CUSTOMER")
+
+                    // veriport requires staff roles
+                    .requestMatchers("/veriport/**")
+                    .hasAnyRole("OWNER", "MANAGER", "BAKER", "SALES", "INVENTORY")
+
+                    // public browsing endpoints
+                    .requestMatchers("/oxbow", "/oxbow/**", "/products/**").permitAll()
+                    .anyRequest().authenticated()
             )
             .formLogin(form -> form
                 .loginPage("/login")
                 .loginProcessingUrl("/login")
-                .defaultSuccessUrl("/products/list", false)
+                .usernameParameter("email")
+                .passwordParameter("password")
+                .successHandler(authenticationSuccessHandler)
                 .failureUrl("/login?error=true")
                 .permitAll()
             )

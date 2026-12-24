@@ -21,7 +21,7 @@ public class ProductController {
 
     private final CatalogueService catalogueService;
 
-    @GetMapping("/list")
+    @GetMapping("/products/list")
     public String listProducts(Model model) {
 
         var items = new ArrayList<OxbowModel.Product>();
