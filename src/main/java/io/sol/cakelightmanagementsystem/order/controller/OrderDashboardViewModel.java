@@ -1,5 +1,6 @@
 package io.sol.cakelightmanagementsystem.order.controller;
 
+import io.sol.cakelightmanagementsystem.order.domain.Order;
 import io.sol.cakelightmanagementsystem.order.domain.OrderStatus;
 
 import java.time.LocalDate;
@@ -17,7 +18,7 @@ public record OrderDashboardViewModel(
         List<StatusStat> stats,
         List<OrderRowView> orders
 ) {
-    public static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("MMM dd, yyyy");
+    public static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd-MMM-yyyy");
 
     public record StatusStat(
             String label,
@@ -35,7 +36,7 @@ public record OrderDashboardViewModel(
             String statusDisplayName,
             String statusBadgeClass
     ) {
-        public static OrderRowView fromDomain(io.sol.cakelightmanagementsystem.order.domain.Order order) {
+        public static OrderRowView fromDomain(Order order) {
             String orderDateStr = order.getOrderDate() != null
                     ? order.getOrderDate().format(DATE_FORMATTER)
                     : "-";
