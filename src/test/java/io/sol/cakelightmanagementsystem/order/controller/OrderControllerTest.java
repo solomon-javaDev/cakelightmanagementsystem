@@ -32,7 +32,7 @@ class OrderControllerTest {
         when(orderService.getAllOrders()).thenReturn(List.of(order));
 
         ExtendedModelMap model = new ExtendedModelMap();
-        String viewName = new OrderController(orderService).getOrders(model);
+        String viewName = new OrderController(orderService).getOrders(null, model);
 
         Assertions.assertEquals("veriport/orders", viewName);
         Assertions.assertTrue(model.containsAttribute("model"));

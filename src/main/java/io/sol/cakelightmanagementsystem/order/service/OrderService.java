@@ -6,8 +6,11 @@ import io.sol.cakelightmanagementsystem.order.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,7 +26,7 @@ public class OrderService {
      * @return
      */
     public List<Order> getAllOrders() {
-        return orderRepository.findAllByOrderByOrderDateDescCreatedAtDesc();
+        return orderRepository.findAllByDeletedAtIsNullOrderByOrderDateDescCreatedAtDesc();
     }
 
     /**
@@ -33,7 +36,7 @@ public class OrderService {
      * @return
      */
     public Optional<Order> getOrderById(Long id) {
-        return orderRepository.findById(id);
+        return orderRepository.findByIdAndDeletedAtIsNull(id);
     }
 
     /**
@@ -42,7 +45,7 @@ public class OrderService {
      * @return
      */
     public List<Order> getOrdersByCustomerName(String customerName) {
-        return orderRepository.findByCustomerNameIgnoreCase(customerName);
+        return orderRepository.findByCustomerNameIgnoreCaseAndDeletedAtIsNull(customerName);
     }
 
     /**
@@ -51,7 +54,7 @@ public class OrderService {
      * @return
      */
     public List<Order> getOrdersByContactPhone(String contactPhone) {
-        return orderRepository.findByContactPhone(contactPhone);
+        return orderRepository.findByContactPhoneAndDeletedAtIsNull(contactPhone);
     }
 
     /**
@@ -83,10 +86,31 @@ public class OrderService {
      */
     @Transactional
     public Order updateOrderStatus(Long orderId, OrderStatus newStatus) {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new IllegalArgumentException("Order not found with id: " + orderId));
+        Order order = getActiveOrder(orderId);
+        if (newStatus == null || !order.getStatus().canTransitionTo(newStatus)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Invalid order status transition from " + order.getStatus() + " to " + newStatus);
+        }
         order.setStatus(newStatus);
         return orderRepository.save(order);
+    }
+
+    @Transactional
+    public Order updateOrder(Long orderId, String customerName, String contactPhone,
+                             LocalDate orderDate, LocalDate deliveryDate) {
+        Order order = getActiveOrder(orderId);
+        order.setCustomerName(customerName);
+        order.setContactPhone(contactPhone);
+        order.setOrderDate(orderDate);
+        order.setDeliveryDate(deliveryDate);
+        return orderRepository.save(order);
+    }
+
+    @Transactional
+    public void softDeleteOrder(Long orderId) {
+        Order order = getActiveOrder(orderId);
+        order.setDeletedAt(LocalDateTime.now());
+        orderRepository.save(order);
     }
 
     /**
@@ -96,6 +120,12 @@ public class OrderService {
      * @return
      */
     public List<Order> getOrdersByStatus(OrderStatus status) {
-        return orderRepository.findByStatus(status);
+        return orderRepository.findByStatusAndDeletedAtIsNull(status);
+    }
+
+    private Order getActiveOrder(Long orderId) {
+        return orderRepository.findByIdAndDeletedAtIsNull(orderId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Order not found with id: " + orderId));
     }
 }

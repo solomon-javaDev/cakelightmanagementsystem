@@ -10,6 +10,11 @@ public record OrderDashboardViewModel(
         String userInitials,
         String activeNav,
         String recordCount,
+        boolean canCreate,
+        boolean canEdit,
+        boolean canDelete,
+        boolean canProcess,
+        String feedbackMessage,
         List<StatusStat> stats,
         List<OrderRowView> orders
 ) {

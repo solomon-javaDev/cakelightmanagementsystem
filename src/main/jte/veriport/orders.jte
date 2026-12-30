@@ -1,5 +1,5 @@
-@import io.sol.cakelightmanagementsystem.order.controller.OrderController
-@param io.sol.cakelightmanagementsystem.order.web.OrderDashboardViewModel model
+@import io.sol.cakelightmanagementsystem.order.web.OrderDashboardViewModel
+@param OrderDashboardViewModel model
 @param java.util.Map<String, String> csrf = java.util.Map.of()
 <!DOCTYPE html>
 <html lang="en">
@@ -41,68 +41,96 @@
           <div class="topbar">
             <h1>Orders</h1>
             <span class="muted tabular">${model.recordCount()}</span>
-            <div class="grow"><a class="btn btn-primary" href="/orders/new">Add order</a></div>
+            @if(model.canCreate())
+              <div class="grow"><a class="btn btn-primary" href="/orders/new">Add order</a></div>
+            @endif
           </div>
-
-          @if(model.stats() != null && !model.stats().isEmpty())
-            <div class="stat-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+          <div class="content">
+            @if(!model.feedbackMessage().isEmpty())
+              <p class="flash">${model.feedbackMessage()}</p>
+            @endif
+            <dl class="stats">
               @for(var stat : model.stats())
-                <div class="card" style="padding: 1rem; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius, 6px); background: var(--bg-surface, #ffffff);">
-                  <div class="muted" style="font-size: 0.8125rem; font-weight: 500; margin-bottom: 0.25rem;">${stat.label()}</div>
-                  <div style="font-size: 1.5rem; font-weight: 700; line-height: 1;">${stat.count()}</div>
-                </div>
+                <div class="stat"><dt>${stat.label()}</dt><dd><span class="badge ${stat.badgeClass()}">${stat.count()}</span></dd></div>
               @endfor
-            </div>
-          @endif
-
-          <form class="toolbar" action="/orders" method="get">
-            <input type="search" name="q" placeholder="Filter by customer name or phone" aria-label="Filter by customer name or phone">
-            <div class="filters">
-              <a class="filter" href="/orders">All Statuses <span class="caret" aria-hidden="true">▾</span></a>
-            </div>
-            <a class="link-quiet push-right" href="/orders">Reset</a>
-          </form>
-
-          @if(model.orders().isEmpty())
-            <div class="card" style="padding: 2.5rem; text-align: center; border: 1px dashed var(--border, #cbd5e1); border-radius: 6px; margin-top: 1rem;">
-              <p class="muted" style="margin-bottom: 1rem;">No orders found in the system.</p>
-              <a class="btn btn-primary" href="/orders/new">Create First Order</a>
-            </div>
-          @else
-            <form action="#" method="post">
-              @for(var field : csrf.entrySet())
-                <input type="hidden" name="${field.getKey()}" value="${field.getValue()}">
-              @endfor
-              <div class="table-scroll">
-                <table class="data">
-                  <thead>
-                    <tr>
-                      <th class="pin" scope="col">Order ID</th>
-                      <th scope="col">Customer Name</th>
-                      <th scope="col">Contact Phone</th>
-                      <th scope="col">Order Date</th>
-                      <th scope="col">Delivery Date</th>
-                      <th scope="col">Status</th>
-                      <th scope="col" style="text-align: right;">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for(var o : model.orders())
-                      <tr class="data-row">
-                        <td class="pin"><a class="record" href="/orders/${o.id()}">#${o.id()}</a></td>
-                        <td><strong>${o.customerName()}</strong></td>
-                        <td class="muted">${o.contactPhone()}</td>
-                        <td class="muted tabular">${o.orderDateFormatted()}</td>
-                        <td class="muted tabular">${o.deliveryDateFormatted()}</td>
-                        <td><span class="${o.statusBadgeClass()}">${o.statusDisplayName()}</span></td>
-                        <td style="text-align: right;"><a class="btn btn-secondary" style="padding: 0.25rem 0.625rem; font-size: 0.8125rem;" href="/orders/${o.id()}">View</a></td>
+            </dl>
+            @if(model.orders().isEmpty())
+              <section class="card card-pad">
+                <p class="muted">No active orders have been recorded.</p>
+              </section>
+            @else
+              <section class="card">
+                <div class="table-scroll">
+                  <table class="data">
+                    <colgroup>
+                      <col style="width: 8%">
+                      <col style="width: 19%">
+                      <col style="width: 16%">
+                      <col style="width: 13%">
+                      <col style="width: 13%">
+                      <col style="width: 13%">
+                      <col style="width: 18%">
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th class="pin" scope="col">ID</th>
+                        <th scope="col">Customer</th>
+                        <th scope="col">Contact phone</th>
+                        <th scope="col">Order date</th>
+                        <th scope="col">Delivery date</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Actions</th>
                       </tr>
-                    @endfor
-                  </tbody>
-                </table>
-              </div>
-            </form>
-          @endif
+                    </thead>
+                    <tbody>
+                      @for(var order : model.orders())
+                        <tr class="data-row">
+                          <td class="pin mono">#${order.id()}</td>
+                          <td><span class="trunc">${order.customerName()}</span></td>
+                          <td class="muted">${order.contactPhone()}</td>
+                          <td class="muted tabular">${order.orderDateFormatted()}</td>
+                          <td class="muted tabular">${order.deliveryDateFormatted()}</td>
+                          <td>
+                            <span class="${order.statusBadgeClass()}">${order.statusDisplayName()}</span>
+                            @if(model.canProcess() && !order.nextStatuses().isEmpty())
+                              <form action="/orders/${order.id()}/status" method="post">
+                                @for(var field : csrf.entrySet())
+                                  <input type="hidden" name="${field.getKey()}" value="${field.getValue()}">
+                                @endfor
+                                <select id="status-${order.id()}" name="status"
+                                        aria-label="Update status for order ${order.id()}">
+                                  @for(var nextStatus : order.nextStatuses())
+                                    <option value="${nextStatus.value()}">${nextStatus.label()}</option>
+                                  @endfor
+                                </select>
+                                <button class="btn" type="submit">Update status</button>
+                              </form>
+                            @endif
+                          </td>
+                          <td>
+                            <div class="row-between">
+                              @if(model.canEdit())
+                                <a class="btn" href="/orders/${order.id()}/edit">Edit</a>
+                              @endif
+                              @if(model.canDelete())
+                                <form action="/orders/${order.id()}/delete" method="post">
+                                  @for(var field : csrf.entrySet())
+                                    <input type="hidden" name="${field.getKey()}" value="${field.getValue()}">
+                                  @endfor
+                                  <button class="btn btn-danger" type="submit"
+                                          onclick="return confirm('Move this order to deleted records?')">Delete</button>
+                                </form>
+                              @endif
+                            </div>
+                          </td>
+                        </tr>
+                      @endfor
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            @endif
+          </div>
         </main>
       </div>
       <nav class="layer user-menu" id="user-menu" popover aria-label="Account">
@@ -121,4 +149,3 @@
     </div>
   </body>
 </html>
-

@@ -34,4 +34,6 @@ build/
 
 .env
 
-/jte-classes
+veriport-1.2.2
+jte-classes
+jte-classes/

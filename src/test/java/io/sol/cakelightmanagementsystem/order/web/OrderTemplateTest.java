@@ -1,0 +1,78 @@
+package io.sol.cakelightmanagementsystem.order.web;
+
+import gg.jte.ContentType;
+import gg.jte.TemplateEngine;
+import gg.jte.output.StringOutput;
+import gg.jte.resolve.DirectoryCodeResolver;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class OrderTemplateTest {
+
+    @Test
+    void shouldRenderOrdersDashboardAndCreateForm() {
+        TemplateEngine engine = TemplateEngine.create(
+                new DirectoryCodeResolver(Path.of("src/main/jte")),
+                Path.of("target/jte-test-classes"),
+                ContentType.Html);
+        OrderRowView order = new OrderRowView(
+                17L,
+                "Example customer",
+                "0700000000",
+                "Dec 30, 2026",
+                "Not scheduled",
+                "Pending",
+                "badge badge-review",
+                List.of(new OrderRowView.StatusOption("CONFIRMED", "Confirmed")));
+        OrderDashboardViewModel dashboard = new OrderDashboardViewModel(
+                "CakeLight Bakery",
+                "CL",
+                "Staff Member",
+                "MANAGER",
+                "SM",
+                "orders",
+                "1 order",
+                true,
+                true,
+                true,
+                true,
+                "",
+                List.of(new OrderDashboardViewModel.StatusStat("Pending", 1, "badge-review")),
+                List.of(order));
+
+        StringOutput dashboardOutput = new StringOutput();
+        engine.render("veriport/orders.jte",
+                Map.of("model", dashboard, "csrf", Map.of()),
+                dashboardOutput);
+        assertTrue(dashboardOutput.toString().contains("Example customer"));
+        assertTrue(dashboardOutput.toString().contains("/orders/17/delete"));
+
+        StringOutput formOutput = new StringOutput();
+        engine.render("veriport/order-form.jte",
+                Map.of(
+                        "form", new OrderForm("Example customer", "0700000000", null, null),
+                        "editing", false,
+                        "orderId", 0L,
+                        "formAction", "/orders",
+                        "errors", Map.of(),
+                        "successMessage", "",
+                        "canViewOrders", true,
+                        "csrf", Map.of()),
+                formOutput);
+        assertTrue(formOutput.toString().contains("Create order"));
+        assertTrue(formOutput.toString().contains("name=\"customerName\""));
+
+        StringOutput loginOutput = new StringOutput();
+        engine.render("veriport/login.jte",
+                Map.of("loginError", false, "loggedOut", true, "csrf", Map.of("_csrf", "test-token")),
+                loginOutput);
+        assertTrue(loginOutput.toString().contains("action=\"/login\""));
+        assertTrue(loginOutput.toString().contains("name=\"email\""));
+        assertTrue(loginOutput.toString().contains("test-token"));
+    }
+}

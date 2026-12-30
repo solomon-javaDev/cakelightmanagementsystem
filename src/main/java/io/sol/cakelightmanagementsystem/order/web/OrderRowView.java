@@ -4,6 +4,7 @@ import io.sol.cakelightmanagementsystem.order.domain.Order;
 import io.sol.cakelightmanagementsystem.order.domain.OrderStatus;
 
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 public record OrderRowView(
         Long id,
@@ -12,7 +13,8 @@ public record OrderRowView(
         String orderDateFormatted,
         String deliveryDateFormatted,
         String statusDisplayName,
-        String statusBadgeClass
+        String statusBadgeClass,
+        List<StatusOption> nextStatuses
 ) {
     private static final DateTimeFormatter DATE_FORMATTER =
             DateTimeFormatter.ofPattern("MMM dd, yyyy");
@@ -32,8 +34,16 @@ public record OrderRowView(
                 orderDate,
                 deliveryDate,
                 formatStatus(order.getStatus()),
-                resolveBadgeClass(order.getStatus())
+                resolveBadgeClass(order.getStatus()),
+                order.getStatus() == null
+                        ? List.of()
+                        : order.getStatus().allowedTransitions().stream()
+                                .map(status -> new StatusOption(status.name(), formatStatus(status)))
+                                .toList()
         );
+    }
+
+    public record StatusOption(String value, String label) {
     }
 
     private static String formatStatus(OrderStatus status) {
