@@ -51,6 +51,13 @@ public class Order {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    @Column(name = "notes")
+    private String cakeDetails;
+
+    public LocalDate getDueDate() {
+        return deliveryDate != null ? deliveryDate : orderDate;
+    }
+
     @PrePersist
     public void prePersist() {
         if (createdAt == null) {

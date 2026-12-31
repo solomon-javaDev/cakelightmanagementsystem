@@ -3,6 +3,7 @@ package io.sol.cakelightmanagementsystem.order.web;
 import io.sol.cakelightmanagementsystem.order.domain.Order;
 import io.sol.cakelightmanagementsystem.order.domain.OrderStatus;
 
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -10,16 +11,35 @@ public record OrderRowView(
         Long id,
         String customerName,
         String contactPhone,
+        String cakeDetails,
         String orderDateFormatted,
         String deliveryDateFormatted,
         String statusDisplayName,
         String statusBadgeClass,
+        boolean isOverdue,
         List<StatusOption> nextStatuses
 ) {
     private static final DateTimeFormatter DATE_FORMATTER =
-            DateTimeFormatter.ofPattern("MMM dd, yyyy");
+            DateTimeFormatter.ofPattern("dd-MMM-yyyy");
+
+    public OrderRowView(
+            Long id,
+            String customerName,
+            String contactPhone,
+            String orderDateFormatted,
+            String deliveryDateFormatted,
+            String statusDisplayName,
+            String statusBadgeClass,
+            List<StatusOption> nextStatuses
+    ) {
+        this(id, customerName, contactPhone, "", orderDateFormatted, deliveryDateFormatted, statusDisplayName, statusBadgeClass, false, nextStatuses);
+    }
 
     public static OrderRowView fromDomain(Order order) {
+        return fromDomain(order, LocalDate.now());
+    }
+
+    public static OrderRowView fromDomain(Order order, LocalDate today) {
         String orderDate = order.getOrderDate() == null
                 ? "-"
                 : order.getOrderDate().format(DATE_FORMATTER);
@@ -27,14 +47,23 @@ public record OrderRowView(
                 ? "Not scheduled"
                 : order.getDeliveryDate().format(DATE_FORMATTER);
 
+        LocalDate dueDate = order.getDueDate();
+        boolean overdue = dueDate != null
+                && dueDate.isBefore(today)
+                && order.getStatus() != OrderStatus.READY
+                && order.getStatus() != OrderStatus.DELIVERED
+                && order.getStatus() != OrderStatus.CANCELLED;
+
         return new OrderRowView(
                 order.getId(),
                 order.getCustomerName(),
                 order.getContactPhone(),
+                order.getCakeDetails() != null ? order.getCakeDetails() : "",
                 orderDate,
                 deliveryDate,
                 formatStatus(order.getStatus()),
                 resolveBadgeClass(order.getStatus()),
+                overdue,
                 order.getStatus() == null
                         ? List.of()
                         : order.getStatus().allowedTransitions().stream()

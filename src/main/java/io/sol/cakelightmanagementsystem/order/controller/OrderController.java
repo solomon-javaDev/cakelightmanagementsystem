@@ -1,13 +1,17 @@
 package io.sol.cakelightmanagementsystem.order.controller;
 
+import io.sol.cakelightmanagementsystem.notification.service.NotificationService;
+import io.sol.cakelightmanagementsystem.notification.web.NotificationItemView;
 import io.sol.cakelightmanagementsystem.order.domain.Order;
 import io.sol.cakelightmanagementsystem.order.domain.OrderStatus;
 import io.sol.cakelightmanagementsystem.order.service.OrderService;
 import io.sol.cakelightmanagementsystem.order.web.OrderDashboardViewModel;
 import io.sol.cakelightmanagementsystem.order.web.OrderForm;
 import io.sol.cakelightmanagementsystem.order.web.OrderRowView;
+import io.sol.cakelightmanagementsystem.security.domain.User;
+import io.sol.cakelightmanagementsystem.security.repository.UserRepository;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -16,37 +20,59 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.List;
-import java.util.Map;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.TemporalAdjusters;
+import java.util.*;
 
 @Controller
-@RequiredArgsConstructor
 public class OrderController {
 
     private final OrderService orderService;
+    private final NotificationService notificationService;
+    private final UserRepository userRepository;
+
+    public OrderController(OrderService orderService) {
+        this(orderService, null, null);
+    }
+
+    @Autowired
+    public OrderController(OrderService orderService,
+                           @Autowired(required = false) NotificationService notificationService,
+                           @Autowired(required = false) UserRepository userRepository) {
+        this.orderService = orderService;
+        this.notificationService = notificationService;
+        this.userRepository = userRepository;
+    }
 
     @GetMapping("/orders")
     @PreAuthorize("hasAuthority('ORDER_VIEW_ALL')")
-    public String getOrders(@RequestParam(required = false) String result, Model model) {
+    public String getOrders(
+            @RequestParam(required = false, defaultValue = "today") String range,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String result,
+            Model model) {
         List<Order> domainOrders = orderService.getAllOrders();
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
-        model.addAttribute("model", buildDashboard(domainOrders, authentication, resultMessage(result)));
+        model.addAttribute("model", buildDashboard(domainOrders, authentication, range, from, to, status, resultMessage(result)));
         return "veriport/orders";
+    }
+
+    public String getOrders(String result, Model model) {
+        return getOrders("today", null, null, null, result, model);
     }
 
     @GetMapping("/orders/new")
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public String newOrderForm(@RequestParam(defaultValue = "false") boolean created, Model model) {
-        addFormModel(model, new OrderForm("", "", LocalDate.now(), null), false, null, Map.of());
+        addFormModel(model, new OrderForm("", "", LocalDate.now(), null, ""), false, null, Map.of());
         model.addAttribute("successMessage", created ? "Order created successfully." : "");
         return "veriport/order-form";
     }
@@ -66,7 +92,8 @@ public class OrderController {
                 form.customerName(),
                 form.contactPhone(),
                 form.orderDate(),
-                form.deliveryDate());
+                form.deliveryDate(),
+                form.cakeDetails());
         return "redirect:/orders/new?created=true";
     }
 
@@ -78,7 +105,8 @@ public class OrderController {
                 order.getCustomerName(),
                 order.getContactPhone(),
                 order.getOrderDate(),
-                order.getDeliveryDate());
+                order.getDeliveryDate(),
+                order.getCakeDetails());
         addFormModel(model, form, true, id, Map.of());
         model.addAttribute("successMessage", "");
         return "veriport/order-form";
@@ -101,7 +129,8 @@ public class OrderController {
                 form.customerName(),
                 form.contactPhone(),
                 form.orderDate(),
-                form.deliveryDate());
+                form.deliveryDate(),
+                form.cakeDetails());
         return "redirect:/orders?result=updated";
     }
 
@@ -120,25 +149,90 @@ public class OrderController {
     }
 
     private OrderDashboardViewModel buildDashboard(
-            List<Order> orders, Authentication authentication, String feedbackMessage) {
-        List<OrderRowView> orderRows = orders.stream()
-                .map(OrderRowView::fromDomain)
+            List<Order> orders,
+            Authentication authentication,
+            String rangeParam,
+            String fromParam,
+            String toParam,
+            String statusParam,
+            String feedbackMessage) {
+        LocalDate today = LocalDate.now();
+
+        DateRangeResult dateRange = resolveDateRange(today, rangeParam, fromParam, toParam);
+        LocalDate fromDate = dateRange.fromDate();
+        LocalDate toDate = dateRange.toDate();
+        String activeRange = dateRange.rangeKey();
+        String rangeLabel = dateRange.label();
+
+        OrderStatus activeStatus = parseStatus(statusParam);
+
+        // Calculate counts for each status within the selected date range
+        List<OrderDashboardViewModel.StatusStat> stats = Arrays.stream(OrderStatus.values())
+                .map(status -> {
+                    long count = countByStatusAndRange(orders, status, fromDate, toDate);
+                    boolean isActive = activeStatus == status;
+                    String filterUrl = buildFilterUrl(activeRange, fromDate, toDate, status, isActive);
+                    return new OrderDashboardViewModel.StatusStat(
+                            formatStatus(status),
+                            status,
+                            count,
+                            resolveBadgeClass(status),
+                            isActive,
+                            filterUrl
+                    );
+                })
                 .toList();
 
-        List<OrderDashboardViewModel.StatusStat> stats = List.of(
-                new OrderDashboardViewModel.StatusStat(
-                        "Pending", countByStatus(orders, OrderStatus.PENDING), "badge-review"),
-                new OrderDashboardViewModel.StatusStat(
-                        "Confirmed", countByStatus(orders, OrderStatus.CONFIRMED), "badge-info"),
-                new OrderDashboardViewModel.StatusStat(
-                        "In Production", countByStatus(orders, OrderStatus.IN_PRODUCTION), "badge-info"),
-                new OrderDashboardViewModel.StatusStat(
-                        "Ready", countByStatus(orders, OrderStatus.READY), "badge-active"),
-                new OrderDashboardViewModel.StatusStat(
-                        "Delivered", countByStatus(orders, OrderStatus.DELIVERED), "badge-active"),
-                new OrderDashboardViewModel.StatusStat(
-                        "Cancelled", countByStatus(orders, OrderStatus.CANCELLED), "badge-suspended")
-        );
+        // Block 2: Due Orders
+        // Orders whose due date is inside the selected range, soonest due first.
+        // If an order is already Ready, do not repeat it here.
+        // Overdue orders that are not Ready stay above the rest.
+        List<Order> overdueOrders = orders.stream()
+                .filter(o -> isOverdue(o, today))
+                .filter(o -> activeStatus == null || o.getStatus() == activeStatus)
+                .sorted(Comparator.comparing(Order::getDueDate))
+                .toList();
+
+        Set<Long> overdueIds = overdueOrders.stream().map(Order::getId).collect(java.util.stream.Collectors.toSet());
+
+        List<Order> inRangeDueOrders = orders.stream()
+                .filter(o -> !overdueIds.contains(o.getId()))
+                .filter(o -> o.getStatus() != OrderStatus.READY)
+                .filter(o -> isDateInRange(o.getDueDate(), fromDate, toDate))
+                .filter(o -> activeStatus == null || o.getStatus() == activeStatus)
+                .sorted(Comparator.comparing(Order::getDueDate))
+                .toList();
+
+        List<OrderRowView> dueRows = new ArrayList<>();
+        overdueOrders.forEach(o -> dueRows.add(OrderRowView.fromDomain(o, today)));
+        inRangeDueOrders.forEach(o -> dueRows.add(OrderRowView.fromDomain(o, today)));
+
+        // Block 3: Ready Orders
+        // Orders currently in Ready, newest status change first.
+        // This section ignores the date range. Ready orders are waiting on the customer, not on the calendar.
+        List<OrderRowView> readyRows = new ArrayList<>();
+        if (activeStatus == null || activeStatus == OrderStatus.READY) {
+            orders.stream()
+                    .filter(o -> o.getStatus() == OrderStatus.READY)
+                    .sorted(Comparator.comparing((Order o) -> o.getUpdatedAt() != null ? o.getUpdatedAt() : o.getCreatedAt(),
+                            Comparator.nullsLast(Comparator.reverseOrder())))
+                    .limit(50)
+                    .forEach(o -> readyRows.add(OrderRowView.fromDomain(o, today)));
+        }
+
+        // Notifications for current authenticated user
+        long unreadCount = 0;
+        List<NotificationItemView> notificationViews = List.of();
+        if (notificationService != null && userRepository != null && authentication != null && authentication.isAuthenticated()) {
+            Optional<User> userOpt = userRepository.findByEmail(authentication.getName());
+            if (userOpt.isPresent()) {
+                User user = userOpt.get();
+                unreadCount = notificationService.getUnreadCount(user);
+                notificationViews = notificationService.getRecentNotifications(user, 10).stream()
+                        .map(NotificationItemView::fromDomain)
+                        .toList();
+            }
+        }
 
         String userName = "Staff Member";
         String userRole = "Staff";
@@ -156,6 +250,13 @@ public class OrderController {
                     .orElse("Staff");
         }
 
+        List<OrderRowView> allRows = orders.stream()
+                .map(o -> OrderRowView.fromDomain(o, today))
+                .toList();
+
+        int totalActive = orders.size();
+        String recordCount = totalActive == 1 ? "1 order" : totalActive + " orders";
+
         return new OrderDashboardViewModel(
                 "CakeLight Bakery",
                 "CL",
@@ -163,14 +264,106 @@ public class OrderController {
                 userRole,
                 userInitials,
                 "orders",
-                orders.size() == 1 ? "1 order" : orders.size() + " orders",
+                recordCount,
                 hasAuthority(authentication, "ORDER_CREATE"),
                 hasAuthority(authentication, "ORDER_EDIT"),
                 hasAuthority(authentication, "ORDER_DELETE"),
                 hasAuthority(authentication, "ORDER_PROCESS"),
                 feedbackMessage,
                 stats,
-                orderRows);
+                dueRows,
+                readyRows,
+                allRows,
+                activeRange,
+                rangeLabel,
+                fromDate,
+                toDate,
+                statusParam,
+                unreadCount,
+                notificationViews
+        );
+    }
+
+    private DateRangeResult resolveDateRange(LocalDate today, String rangeParam, String fromParam, String toParam) {
+        String range = rangeParam != null ? rangeParam.trim().toLowerCase() : "today";
+        return switch (range) {
+            case "next_3_days", "next3days" -> new DateRangeResult("next_3_days", "Next 3 days", today, today.plusDays(2));
+            case "this_week", "thisweek" -> new DateRangeResult("this_week", "This week",
+                    today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
+                    today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)));
+            case "this_month", "thismonth" -> new DateRangeResult("this_month", "This month",
+                    today.with(TemporalAdjusters.firstDayOfMonth()),
+                    today.with(TemporalAdjusters.lastDayOfMonth()));
+            case "custom" -> {
+                LocalDate f = parseDate(fromParam, today);
+                LocalDate t = parseDate(toParam, f);
+                if (t.isBefore(f)) {
+                    t = f;
+                }
+                yield new DateRangeResult("custom", f.toString() + " to " + t.toString(), f, t);
+            }
+            default -> new DateRangeResult("today", "Today", today, today);
+        };
+    }
+
+    private record DateRangeResult(String rangeKey, String label, LocalDate fromDate, LocalDate toDate) {
+    }
+
+    private boolean isOverdue(Order order, LocalDate today) {
+        if (order.getStatus() == OrderStatus.READY
+                || order.getStatus() == OrderStatus.DELIVERED
+                || order.getStatus() == OrderStatus.CANCELLED) {
+            return false;
+        }
+        LocalDate dueDate = order.getDueDate();
+        return dueDate != null && dueDate.isBefore(today);
+    }
+
+    private boolean isDateInRange(LocalDate date, LocalDate from, LocalDate to) {
+        if (date == null) {
+            return false;
+        }
+        return !date.isBefore(from) && !date.isAfter(to);
+    }
+
+    private long countByStatusAndRange(List<Order> orders, OrderStatus status, LocalDate from, LocalDate to) {
+        return orders.stream()
+                .filter(o -> o.getStatus() == status)
+                .filter(o -> isDateInRange(o.getDueDate(), from, to))
+                .count();
+    }
+
+    private String buildFilterUrl(String range, LocalDate from, LocalDate to, OrderStatus status, boolean isCurrentlyActive) {
+        StringBuilder sb = new StringBuilder("/orders?range=").append(range);
+        if ("custom".equals(range)) {
+            sb.append("&from=").append(from).append("&to=").append(to);
+        }
+        if (!isCurrentlyActive) {
+            sb.append("&status=").append(status.name());
+        }
+        return sb.toString();
+    }
+
+    private OrderStatus parseStatus(String statusParam) {
+        if (statusParam == null || statusParam.isBlank()) {
+            return null;
+        }
+        try {
+            return OrderStatus.valueOf(statusParam.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private LocalDate parseDate(String val, LocalDate fallback) {
+        if (val == null || val.isBlank()) {
+            return fallback;
+        }
+        try {
+            return LocalDate.parse(val.trim());
+        } catch (DateTimeParseException e) {
+            return fallback;
+        }
     }
 
     private void addFormModel(Model model, OrderForm form, boolean editing, Long orderId,
@@ -195,10 +388,6 @@ public class OrderController {
     private Order getOrderOrThrow(Long id) {
         return orderService.getOrderById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
-    }
-
-    private long countByStatus(List<Order> orders, OrderStatus status) {
-        return orders.stream().filter(order -> order.getStatus() == status).count();
     }
 
     private boolean hasAuthority(Authentication authentication, String authority) {
@@ -227,6 +416,33 @@ public class OrderController {
             case "deleted" -> "Order moved to deleted records.";
             case "status-updated" -> "Order status updated.";
             default -> "";
+        };
+    }
+
+    private static String formatStatus(OrderStatus status) {
+        if (status == null) {
+            return "Unknown";
+        }
+        return switch (status) {
+            case PENDING -> "Pending";
+            case CONFIRMED -> "Confirmed";
+            case IN_PRODUCTION -> "In Production";
+            case READY -> "Ready";
+            case DELIVERED -> "Delivered";
+            case CANCELLED -> "Cancelled";
+        };
+    }
+
+    private static String resolveBadgeClass(OrderStatus status) {
+        if (status == null) {
+            return "badge";
+        }
+        return switch (status) {
+            case PENDING -> "badge badge-review";
+            case CONFIRMED -> "badge badge-info";
+            case IN_PRODUCTION -> "badge badge-review";
+            case READY, DELIVERED -> "badge badge-active";
+            case CANCELLED -> "badge badge-suspended";
         };
     }
 }

@@ -86,6 +86,13 @@
                     <span class="hint" role="alert">${errors.get("deliveryDate")}</span>
                   @endif
                 </div>
+                <div class="field">
+                  <label class="label" for="cakeDetails">Cake description <span class="muted">(notes for baker)</span></label>
+                  <textarea id="cakeDetails" name="cakeDetails" rows="3" placeholder="e.g. 2-tier chocolate sponge, blue vanilla frosting, 'Happy Birthday Amina'">${form.cakeDetails() == null ? "" : form.cakeDetails()}</textarea>
+                  @if(errors.containsKey("cakeDetails"))
+                    <span class="hint" role="alert">${errors.get("cakeDetails")}</span>
+                  @endif
+                </div>
                 <div class="row-between">
                   <a class="btn" href="${canViewOrders ? "/orders" : "/products/list"}">${canViewOrders ? "Back to orders" : "Back to catalogue"}</a>
                   <button class="btn btn-primary" type="submit">${editing ? "Save changes" : "Create order"}</button>

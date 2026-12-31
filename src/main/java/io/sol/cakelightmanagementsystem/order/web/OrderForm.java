@@ -18,6 +18,11 @@ public record OrderForm(
         LocalDate orderDate,
 
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-        LocalDate deliveryDate
+        LocalDate deliveryDate,
+
+        String cakeDetails
 ) {
+    public OrderForm(String customerName, String contactPhone, LocalDate orderDate, LocalDate deliveryDate) {
+        this(customerName, contactPhone, orderDate, deliveryDate, "");
+    }
 }

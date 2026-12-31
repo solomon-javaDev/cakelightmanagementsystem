@@ -1,5 +1,6 @@
-@import dev.pressworks.templates.VeriportModel
-@param dev.pressworks.templates.VeriportModel model
+@import io.sol.cakelightmanagementsystem.order.web.OrderDashboardViewModel
+@param OrderDashboardViewModel model  //TODO work on the invitation by the owner to other employees
+
 @param java.util.Map<String, String> csrf = java.util.Map.of()
   <!DOCTYPE html>
   <html lang="en">

@@ -4,9 +4,13 @@ spring:
   docker:
     compose:
       lifecycle-management: start_only
+      #      Setting to start_only tells Spring boot to start docker but never stop it
+
       file:
         compose.yaml
-#      Setting to start_only tells Spring boot to start docker but never stop it
+  jpa:
+    hibernate:
+      ddl-auto: update
 
 gg:
   jte:

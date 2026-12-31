@@ -1,9 +1,12 @@
 package io.sol.cakelightmanagementsystem.order.service;
 
+import io.sol.cakelightmanagementsystem.notification.domain.NotificationEvent;
+import io.sol.cakelightmanagementsystem.notification.service.NotificationService;
 import io.sol.cakelightmanagementsystem.order.domain.Order;
 import io.sol.cakelightmanagementsystem.order.domain.OrderStatus;
 import io.sol.cakelightmanagementsystem.order.repository.OrderRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -12,15 +15,44 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import org.springframework.web.server.ResponseStatusException;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
 class OrderServiceTest {
 
     private final OrderRepository orderRepository = mock(OrderRepository.class);
-    private final OrderService orderService = new OrderService(orderRepository);
+    private final NotificationService notificationService = mock(NotificationService.class);
+    private final OrderService orderService = new OrderService(orderRepository, notificationService);
+
+    @Test
+    void shouldCreateOrderWithCakeDetailsAndNotify() {
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+            Order o = invocation.getArgument(0);
+            o.setId(10L);
+            return o;
+        });
+
+        Order created = orderService.createOrder(
+                "Amina K.",
+                "+256700000000",
+                LocalDate.of(2026, 12, 31),
+                LocalDate.of(2027, 1, 2),
+                "3-tier red velvet with cream cheese",
+                "staff@cakelight.com"
+        );
+
+        assertNotNull(created);
+        assertEquals(10L, created.getId());
+        assertEquals("3-tier red velvet with cream cheese", created.getCakeDetails());
+        assertEquals(OrderStatus.PENDING, created.getStatus());
+
+        verify(notificationService).notifyOrderAction(
+                eq(10L),
+                eq(NotificationEvent.ORDER_CREATED),
+                contains("Amina K."),
+                eq("staff@cakelight.com")
+        );
+    }
 
     @Test
     void shouldSoftDeleteOrderWithoutChangingItsStatus() {
@@ -45,14 +77,64 @@ class OrderServiceTest {
     }
 
     @Test
-    void shouldAllowAValidOrderStatusTransition() {
+    void shouldAllowAValidOrderStatusTransitionAndNotify() {
         Order order = orderWithStatus(OrderStatus.PENDING);
         when(orderRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(order));
         when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Order updated = orderService.updateOrderStatus(1L, OrderStatus.CONFIRMED);
+        Order updated = orderService.updateOrderStatus(1L, OrderStatus.CONFIRMED, "baker@cakelight.com");
 
         assertEquals(OrderStatus.CONFIRMED, updated.getStatus());
+        verify(notificationService).notifyOrderAction(
+                eq(1L),
+                eq(NotificationEvent.STATUS_CHANGED),
+                contains("Confirmed"),
+                eq("baker@cakelight.com")
+        );
+    }
+
+    @Test
+    void shouldNotifyMarkedReadyWhenTransitioningToReady() {
+        Order order = orderWithStatus(OrderStatus.IN_PRODUCTION);
+        when(orderRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Order updated = orderService.updateOrderStatus(1L, OrderStatus.READY, "baker@cakelight.com");
+
+        assertEquals(OrderStatus.READY, updated.getStatus());
+        verify(notificationService).notifyOrderAction(
+                eq(1L),
+                eq(NotificationEvent.MARKED_READY),
+                contains("marked Ready"),
+                eq("baker@cakelight.com")
+        );
+    }
+
+    @Test
+    void shouldNotifyDueDateChangedWhenDeliveryDateChanges() {
+        Order order = orderWithStatus(OrderStatus.CONFIRMED);
+        order.setDeliveryDate(LocalDate.of(2027, 1, 1));
+        when(orderRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Order updated = orderService.updateOrder(
+                1L,
+                "Example Customer",
+                "0700000000",
+                LocalDate.of(2026, 12, 30),
+                LocalDate.of(2027, 1, 5),
+                "Updated cake notes",
+                "manager@cakelight.com"
+        );
+
+        assertEquals("Updated cake notes", updated.getCakeDetails());
+        assertEquals(LocalDate.of(2027, 1, 5), updated.getDeliveryDate());
+        verify(notificationService).notifyOrderAction(
+                eq(1L),
+                eq(NotificationEvent.DUE_DATE_CHANGED),
+                contains("due date changed"),
+                eq("manager@cakelight.com")
+        );
     }
 
     private Order orderWithStatus(OrderStatus status) {
