@@ -9,6 +9,7 @@ import io.sol.cakelightmanagementsystem.order.web.OrderRowView;
 import io.sol.cakelightmanagementsystem.security.repository.UserRepository;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.ui.ExtendedModelMap;
 
 import java.time.LocalDate;
@@ -189,5 +190,44 @@ class OrderControllerTest {
                 .findFirst().orElseThrow();
         assertFalse(pendingStat.isActive());
         assertEquals("/orders?range=today&status=PENDING", pendingStat.filterUrl());
+    }
+
+    @Test
+    void shouldRestoreTheMostRecentlySelectedOrderFiltersFromSession() {
+        OrderService orderService = mock(OrderService.class);
+        when(orderService.getAllOrders()).thenReturn(List.of());
+        OrderController controller = new OrderController(orderService);
+        MockHttpSession session = new MockHttpSession();
+
+        controller.getOrders("this_month", null, null, "PENDING", null, new ExtendedModelMap(), session);
+        ExtendedModelMap restoredModel = new ExtendedModelMap();
+        controller.getOrders(null, null, null, null, null, restoredModel, session);
+
+        OrderDashboardViewModel dashboard = (OrderDashboardViewModel) restoredModel.getAttribute("model");
+        assertNotNull(dashboard);
+        assertEquals("this_month", dashboard.activeRange());
+        assertEquals("PENDING", dashboard.activeStatus());
+    }
+
+    @Test
+    void shouldShowOrderDetailsForAnActiveOrder() {
+        Order order = Order.builder()
+                .id(17L)
+                .customerName("Example customer")
+                .contactPhone("0700000000")
+                .orderDate(LocalDate.of(2026, 12, 30))
+                .deliveryDate(LocalDate.of(2027, 1, 2))
+                .price(new java.math.BigDecimal("24500"))
+                .status(OrderStatus.CONFIRMED)
+                .build();
+        OrderService orderService = mock(OrderService.class);
+        when(orderService.getOrderById(17L)).thenReturn(java.util.Optional.of(order));
+        ExtendedModelMap model = new ExtendedModelMap();
+
+        String view = new OrderController(orderService).orderDetails(17L, model);
+
+        assertEquals("veriport/order-details", view);
+        OrderRowView details = (OrderRowView) model.getAttribute("order");
+        assertEquals("UGX 24,500", details.priceFormatted());
     }
 }

@@ -87,6 +87,14 @@
                   @endif
                 </div>
                 <div class="field">
+                  <label class="label" for="price">Price <span class="muted">(optional, UGX)</span></label>
+                  <input id="price" name="price" type="number" min="0" step="0.01"
+                         value="${form.price() == null ? "" : form.price().toPlainString()}">
+                  @if(errors.containsKey("price"))
+                    <span class="hint" role="alert">${errors.get("price")}</span>
+                  @endif
+                </div>
+                <div class="field">
                   <label class="label" for="cakeDetails">Cake description <span class="muted">(notes for baker)</span></label>
                   <textarea id="cakeDetails" name="cakeDetails" rows="3" placeholder="e.g. 2-tier chocolate sponge, blue vanilla frosting, 'Happy Birthday Amina'">${form.cakeDetails() == null ? "" : form.cakeDetails()}</textarea>
                   @if(errors.containsKey("cakeDetails"))

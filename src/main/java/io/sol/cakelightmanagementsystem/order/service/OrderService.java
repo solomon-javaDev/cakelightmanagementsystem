@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -57,22 +58,29 @@ public class OrderService {
 
     @Transactional
     public Order createOrder(String customerName, String contactPhone, LocalDate orderDate, LocalDate deliveryDate) {
-        return createOrder(customerName, contactPhone, orderDate, deliveryDate, null, null);
+        return createOrder(customerName, contactPhone, orderDate, deliveryDate, null, null, null);
     }
 
     @Transactional
     public Order createOrder(String customerName, String contactPhone, LocalDate orderDate, LocalDate deliveryDate, String cakeDetails) {
-        return createOrder(customerName, contactPhone, orderDate, deliveryDate, cakeDetails, null);
+        return createOrder(customerName, contactPhone, orderDate, deliveryDate, cakeDetails, null, null);
     }
 
     @Transactional
     public Order createOrder(String customerName, String contactPhone, LocalDate orderDate, LocalDate deliveryDate, String cakeDetails, String actorEmail) {
+        return createOrder(customerName, contactPhone, orderDate, deliveryDate, cakeDetails, null, actorEmail);
+    }
+
+    @Transactional
+    public Order createOrder(String customerName, String contactPhone, LocalDate orderDate, LocalDate deliveryDate,
+                             String cakeDetails, BigDecimal price, String actorEmail) {
         Order order = Order.builder()
                 .customerName(customerName)
                 .contactPhone(contactPhone)
                 .orderDate(orderDate != null ? orderDate : LocalDate.now())
                 .deliveryDate(deliveryDate)
                 .cakeDetails(cakeDetails)
+                .price(price)
                 .status(OrderStatus.PENDING)
                 .build();
         Order saved = orderRepository.save(order);
@@ -125,18 +133,35 @@ public class OrderService {
     @Transactional
     public Order updateOrder(Long orderId, String customerName, String contactPhone,
                              LocalDate orderDate, LocalDate deliveryDate) {
-        return updateOrder(orderId, customerName, contactPhone, orderDate, deliveryDate, null, null);
+        return updateOrder(orderId, customerName, contactPhone, orderDate, deliveryDate,
+                null, null, null, false);
     }
 
     @Transactional
     public Order updateOrder(Long orderId, String customerName, String contactPhone,
                              LocalDate orderDate, LocalDate deliveryDate, String cakeDetails) {
-        return updateOrder(orderId, customerName, contactPhone, orderDate, deliveryDate, cakeDetails, null);
+        return updateOrder(orderId, customerName, contactPhone, orderDate, deliveryDate,
+                cakeDetails, null, null, false);
     }
 
     @Transactional
     public Order updateOrder(Long orderId, String customerName, String contactPhone,
                              LocalDate orderDate, LocalDate deliveryDate, String cakeDetails, String actorEmail) {
+        return updateOrder(orderId, customerName, contactPhone, orderDate, deliveryDate,
+                cakeDetails, null, actorEmail, false);
+    }
+
+    @Transactional
+    public Order updateOrder(Long orderId, String customerName, String contactPhone,
+                             LocalDate orderDate, LocalDate deliveryDate, String cakeDetails, BigDecimal price,
+                             String actorEmail) {
+        return updateOrder(orderId, customerName, contactPhone, orderDate, deliveryDate,
+                cakeDetails, price, actorEmail, true);
+    }
+
+    private Order updateOrder(Long orderId, String customerName, String contactPhone,
+                              LocalDate orderDate, LocalDate deliveryDate, String cakeDetails, BigDecimal price,
+                              String actorEmail, boolean updatePrice) {
         Order order = getActiveOrder(orderId);
         boolean dueDateChanged = !Objects.equals(order.getDeliveryDate(), deliveryDate);
         order.setCustomerName(customerName);
@@ -144,6 +169,9 @@ public class OrderService {
         order.setOrderDate(orderDate);
         order.setDeliveryDate(deliveryDate);
         order.setCakeDetails(cakeDetails);
+        if (updatePrice) {
+            order.setPrice(price);
+        }
         Order saved = orderRepository.save(order);
 
         if (notificationService != null) {

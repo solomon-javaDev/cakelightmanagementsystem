@@ -129,20 +129,22 @@
                 <div class="table-scroll">
                   <table class="data">
                     <colgroup>
-                      <col style="width: 7%">
-                      <col style="width: 16%">
-                      <col style="width: 22%">
-                      <col style="width: 13%">
-                      <col style="width: 11%">
+                      <col style="width: 6%">
+                      <col style="width: 15%">
+                      <col style="width: 20%">
+                      <col style="width: 10%">
                       <col style="width: 12%">
-                      <col style="width: 11%">
+                      <col style="width: 10%">
+                      <col style="width: 10%">
+                      <col style="width: 9%">
                       <col style="width: 8%">
                     </colgroup>
                     <thead>
                       <tr>
-                        <th class="pin" scope="col">ID</th>
-                        <th scope="col">Customer</th>
+                        <th scope="col">ID</th>
+                        <th class="pin" scope="col">Customer</th>
                         <th scope="col">Cake description</th>
+                        <th scope="col">Price</th>
                         <th scope="col">Contact phone</th>
                         <th scope="col">Order date</th>
                         <th scope="col">Due date</th>
@@ -153,11 +155,12 @@
                     <tbody>
                       @for(var order : model.dueOrders())
                         <tr class="data-row" id="order-${order.id()}">
-                          <td class="pin mono">#${order.id()}</td>
-                          <td><span class="trunc"><strong>${order.customerName()}</strong></span></td>
+                          <td class="mono">#${order.id()}</td>
+                          <td class="pin"><a class="trunc" href="/orders/${order.id()}"><strong>${order.customerName()}</strong></a></td>
                           <td>
                             <div class="notes-text">${order.cakeDetails().isEmpty() ? "—" : order.cakeDetails()}</div>
                           </td>
+                          <td class="tabular">${order.priceFormatted()}</td>
                           <td class="muted">${order.contactPhone()}</td>
                           <td class="muted tabular">${order.orderDateFormatted()}</td>
                           <td class="muted tabular">
@@ -222,20 +225,22 @@
                 <div class="table-scroll">
                   <table class="data">
                     <colgroup>
-                      <col style="width: 7%">
-                      <col style="width: 16%">
-                      <col style="width: 22%">
-                      <col style="width: 13%">
-                      <col style="width: 11%">
+                      <col style="width: 6%">
+                      <col style="width: 15%">
+                      <col style="width: 20%">
+                      <col style="width: 10%">
                       <col style="width: 12%">
-                      <col style="width: 11%">
+                      <col style="width: 10%">
+                      <col style="width: 10%">
+                      <col style="width: 9%">
                       <col style="width: 8%">
                     </colgroup>
                     <thead>
                       <tr>
-                        <th class="pin" scope="col">ID</th>
-                        <th scope="col">Customer</th>
+                        <th scope="col">ID</th>
+                        <th class="pin" scope="col">Customer</th>
                         <th scope="col">Cake description</th>
+                        <th scope="col">Price</th>
                         <th scope="col">Contact phone</th>
                         <th scope="col">Order date</th>
                         <th scope="col">Due date</th>
@@ -246,11 +251,12 @@
                     <tbody>
                       @for(var order : model.readyOrders())
                         <tr class="data-row" id="order-${order.id()}">
-                          <td class="pin mono">#${order.id()}</td>
-                          <td><span class="trunc"><strong>${order.customerName()}</strong></span></td>
+                          <td class="mono">#${order.id()}</td>
+                          <td class="pin"><a class="trunc" href="/orders/${order.id()}"><strong>${order.customerName()}</strong></a></td>
                           <td>
                             <div class="notes-text">${order.cakeDetails().isEmpty() ? "—" : order.cakeDetails()}</div>
                           </td>
+                          <td class="tabular">${order.priceFormatted()}</td>
                           <td class="muted">${order.contactPhone()}</td>
                           <td class="muted tabular">${order.orderDateFormatted()}</td>
                           <td class="muted tabular">${order.deliveryDateFormatted()}</td>

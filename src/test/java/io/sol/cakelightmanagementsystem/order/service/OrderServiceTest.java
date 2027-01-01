@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,12 +39,14 @@ class OrderServiceTest {
                 LocalDate.of(2026, 12, 31),
                 LocalDate.of(2027, 1, 2),
                 "3-tier red velvet with cream cheese",
+                new BigDecimal("78500.50"),
                 "staff@cakelight.com"
         );
 
         assertNotNull(created);
         assertEquals(10L, created.getId());
         assertEquals("3-tier red velvet with cream cheese", created.getCakeDetails());
+        assertEquals(new BigDecimal("78500.50"), created.getPrice());
         assertEquals(OrderStatus.PENDING, created.getStatus());
 
         verify(notificationService).notifyOrderAction(
@@ -124,10 +127,12 @@ class OrderServiceTest {
                 LocalDate.of(2026, 12, 30),
                 LocalDate.of(2027, 1, 5),
                 "Updated cake notes",
+                new BigDecimal("92000"),
                 "manager@cakelight.com"
         );
 
         assertEquals("Updated cake notes", updated.getCakeDetails());
+        assertEquals(new BigDecimal("92000"), updated.getPrice());
         assertEquals(LocalDate.of(2027, 1, 5), updated.getDeliveryDate());
         verify(notificationService).notifyOrderAction(
                 eq(1L),
@@ -135,6 +140,24 @@ class OrderServiceTest {
                 contains("due date changed"),
                 eq("manager@cakelight.com")
         );
+    }
+
+    @Test
+    void shouldPreservePriceWhenUsingTheLegacyOrderUpdateMethod() {
+        Order order = orderWithStatus(OrderStatus.CONFIRMED);
+        order.setPrice(new BigDecimal("45000"));
+        when(orderRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Order updated = orderService.updateOrder(
+                1L,
+                "Example Customer",
+                "0700000000",
+                LocalDate.of(2026, 12, 31),
+                null,
+                "Updated cake notes");
+
+        assertEquals(new BigDecimal("45000"), updated.getPrice());
     }
 
     private Order orderWithStatus(OrderStatus status) {

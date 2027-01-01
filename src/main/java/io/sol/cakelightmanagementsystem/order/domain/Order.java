@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -53,6 +54,9 @@ public class Order {
 
     @Column(name = "notes")
     private String cakeDetails;
+
+    @Column(name = "price", precision = 12, scale = 2)
+    private BigDecimal price;
 
     public LocalDate getDueDate() {
         return deliveryDate != null ? deliveryDate : orderDate;

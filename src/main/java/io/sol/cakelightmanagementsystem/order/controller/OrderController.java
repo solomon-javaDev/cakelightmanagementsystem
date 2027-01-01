@@ -11,6 +11,7 @@ import io.sol.cakelightmanagementsystem.order.web.OrderRowView;
 import io.sol.cakelightmanagementsystem.security.domain.User;
 import io.sol.cakelightmanagementsystem.security.repository.UserRepository;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,6 +28,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAdjusters;
+import java.io.Serializable;
 import java.util.*;
 
 @Controller
@@ -52,16 +54,44 @@ public class OrderController {
     @GetMapping("/orders")
     @PreAuthorize("hasAuthority('ORDER_VIEW_ALL')")
     public String getOrders(
-            @RequestParam(required = false, defaultValue = "today") String range,
+            @RequestParam(required = false) String range,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String result,
-            Model model) {
+            Model model,
+            HttpSession session) {
+        return renderOrders(range, from, to, status, result, model, session);
+    }
+
+    public String getOrders(String range, String from, String to, String status, String result, Model model) {
+        return renderOrders(range, from, to, status, result, model, null);
+    }
+
+    private String renderOrders(String range, String from, String to, String status, String result,
+                                Model model, HttpSession session) {
+        if (range == null && from == null && to == null && status == null && session != null) {
+            OrderFilterPreferences preferences = (OrderFilterPreferences) session.getAttribute("orderFilterPreferences");
+            if (preferences != null) {
+                range = preferences.range();
+                from = preferences.from();
+                to = preferences.to();
+                status = preferences.status();
+            }
+        }
         List<Order> domainOrders = orderService.getAllOrders();
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
-        model.addAttribute("model", buildDashboard(domainOrders, authentication, range, from, to, status, resultMessage(result)));
+        OrderDashboardViewModel dashboard =
+                buildDashboard(domainOrders, authentication, range, from, to, status, resultMessage(result));
+        if (session != null) {
+            session.setAttribute("orderFilterPreferences", new OrderFilterPreferences(
+                    dashboard.activeRange(),
+                    "custom".equals(dashboard.activeRange()) ? dashboard.fromDate().toString() : null,
+                    "custom".equals(dashboard.activeRange()) ? dashboard.toDate().toString() : null,
+                    dashboard.activeStatus()));
+        }
+        model.addAttribute("model", dashboard);
         return "veriport/orders";
     }
 
@@ -69,10 +99,19 @@ public class OrderController {
         return getOrders("today", null, null, null, result, model);
     }
 
+    @GetMapping("/orders/{id}")
+    @PreAuthorize("hasAuthority('ORDER_VIEW_ALL')")
+    public String orderDetails(@PathVariable Long id, Model model) {
+        model.addAttribute("order", OrderRowView.fromDomain(getOrderOrThrow(id)));
+        model.addAttribute("canEdit", hasAuthority(
+                SecurityContextHolder.getContext().getAuthentication(), "ORDER_EDIT"));
+        return "veriport/order-details";
+    }
+
     @GetMapping("/orders/new")
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public String newOrderForm(@RequestParam(defaultValue = "false") boolean created, Model model) {
-        addFormModel(model, new OrderForm("", "", LocalDate.now(), null, ""), false, null, Map.of());
+        addFormModel(model, new OrderForm("", "", LocalDate.now(), null, "", null), false, null, Map.of());
         model.addAttribute("successMessage", created ? "Order created successfully." : "");
         return "veriport/order-form";
     }
@@ -93,7 +132,9 @@ public class OrderController {
                 form.contactPhone(),
                 form.orderDate(),
                 form.deliveryDate(),
-                form.cakeDetails());
+                form.cakeDetails(),
+                form.price(),
+                null);
         return "redirect:/orders/new?created=true";
     }
 
@@ -106,7 +147,8 @@ public class OrderController {
                 order.getContactPhone(),
                 order.getOrderDate(),
                 order.getDeliveryDate(),
-                order.getCakeDetails());
+                order.getCakeDetails(),
+                order.getPrice());
         addFormModel(model, form, true, id, Map.of());
         model.addAttribute("successMessage", "");
         return "veriport/order-form";
@@ -130,7 +172,9 @@ public class OrderController {
                 form.contactPhone(),
                 form.orderDate(),
                 form.deliveryDate(),
-                form.cakeDetails());
+                form.cakeDetails(),
+                form.price(),
+                null);
         return "redirect:/orders?result=updated";
     }
 
@@ -307,6 +351,10 @@ public class OrderController {
     }
 
     private record DateRangeResult(String rangeKey, String label, LocalDate fromDate, LocalDate toDate) {
+    }
+
+    private record OrderFilterPreferences(String range, String from, String to, String status)
+            implements Serializable {
     }
 
     private boolean isOverdue(Order order, LocalDate today) {

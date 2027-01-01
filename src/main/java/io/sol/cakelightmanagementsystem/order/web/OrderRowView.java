@@ -3,8 +3,11 @@ package io.sol.cakelightmanagementsystem.order.web;
 import io.sol.cakelightmanagementsystem.order.domain.Order;
 import io.sol.cakelightmanagementsystem.order.domain.OrderStatus;
 
+import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.List;
 
 public record OrderRowView(
@@ -12,6 +15,7 @@ public record OrderRowView(
         String customerName,
         String contactPhone,
         String cakeDetails,
+        String priceFormatted,
         String orderDateFormatted,
         String deliveryDateFormatted,
         String statusDisplayName,
@@ -32,7 +36,24 @@ public record OrderRowView(
             String statusBadgeClass,
             List<StatusOption> nextStatuses
     ) {
-        this(id, customerName, contactPhone, "", orderDateFormatted, deliveryDateFormatted, statusDisplayName, statusBadgeClass, false, nextStatuses);
+        this(id, customerName, contactPhone, "", "—", orderDateFormatted, deliveryDateFormatted,
+                statusDisplayName, statusBadgeClass, false, nextStatuses);
+    }
+
+    public OrderRowView(
+            Long id,
+            String customerName,
+            String contactPhone,
+            String cakeDetails,
+            String orderDateFormatted,
+            String deliveryDateFormatted,
+            String statusDisplayName,
+            String statusBadgeClass,
+            boolean isOverdue,
+            List<StatusOption> nextStatuses
+    ) {
+        this(id, customerName, contactPhone, cakeDetails, "—", orderDateFormatted, deliveryDateFormatted,
+                statusDisplayName, statusBadgeClass, isOverdue, nextStatuses);
     }
 
     public static OrderRowView fromDomain(Order order) {
@@ -59,6 +80,7 @@ public record OrderRowView(
                 order.getCustomerName(),
                 order.getContactPhone(),
                 order.getCakeDetails() != null ? order.getCakeDetails() : "",
+                formatPrice(order.getPrice()),
                 orderDate,
                 deliveryDate,
                 formatStatus(order.getStatus()),
@@ -70,6 +92,16 @@ public record OrderRowView(
                                 .map(status -> new StatusOption(status.name(), formatStatus(status)))
                                 .toList()
         );
+    }
+
+    private static String formatPrice(BigDecimal price) {
+        if (price == null) {
+            return "—";
+        }
+        NumberFormat formatter = NumberFormat.getNumberInstance(Locale.US);
+        formatter.setMinimumFractionDigits(0);
+        formatter.setMaximumFractionDigits(2);
+        return "UGX " + formatter.format(price);
     }
 
     public record StatusOption(String value, String label) {

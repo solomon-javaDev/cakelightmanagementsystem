@@ -2,6 +2,7 @@
 -- Add notes column to orders if not exists and create notifications table
 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS notes TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS price NUMERIC(12, 2);
 
 CREATE TABLE IF NOT EXISTS notifications (
     id BIGSERIAL PRIMARY KEY,

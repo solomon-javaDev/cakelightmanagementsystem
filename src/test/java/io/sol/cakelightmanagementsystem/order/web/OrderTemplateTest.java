@@ -7,6 +7,7 @@ import gg.jte.resolve.DirectoryCodeResolver;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -24,10 +25,13 @@ class OrderTemplateTest {
                 17L,
                 "Example customer",
                 "0700000000",
+                "Chocolate cake",
+                "UGX 24,500",
                 "Dec 30, 2026",
                 "Not scheduled",
                 "Pending",
                 "badge badge-review",
+                false,
                 List.of(new OrderRowView.StatusOption("CONFIRMED", "Confirmed")));
         OrderDashboardViewModel dashboard = new OrderDashboardViewModel(
                 "CakeLight Bakery",
@@ -51,11 +55,13 @@ class OrderTemplateTest {
                 dashboardOutput);
         assertTrue(dashboardOutput.toString().contains("Example customer"));
         assertTrue(dashboardOutput.toString().contains("/orders/17/delete"));
+        assertTrue(dashboardOutput.toString().contains("/orders/17"));
+        assertTrue(dashboardOutput.toString().contains("UGX 24,500"));
 
         StringOutput formOutput = new StringOutput();
         engine.render("veriport/order-form.jte",
                 Map.of(
-                        "form", new OrderForm("Example customer", "0700000000", null, null),
+                        "form", new OrderForm("Example customer", "0700000000", null, null, "", new BigDecimal("24500")),
                         "editing", false,
                         "orderId", 0L,
                         "formAction", "/orders",
@@ -66,6 +72,27 @@ class OrderTemplateTest {
                 formOutput);
         assertTrue(formOutput.toString().contains("Create order"));
         assertTrue(formOutput.toString().contains("name=\"customerName\""));
+        assertTrue(formOutput.toString().contains("name=\"price\""));
+
+        StringOutput detailsOutput = new StringOutput();
+        engine.render("veriport/order-details.jte",
+                Map.of(
+                        "order", new OrderRowView(
+                                17L,
+                                "Example customer",
+                                "0700000000",
+                                "Chocolate cake",
+                                "UGX 24,500",
+                                "30-Dec-2026",
+                                "02-Jan-2027",
+                                "Pending",
+                                "badge badge-review",
+                                false,
+                                List.of()),
+                        "canEdit", true),
+                detailsOutput);
+        assertTrue(detailsOutput.toString().contains("Order #17"));
+        assertTrue(detailsOutput.toString().contains("UGX 24,500"));
 
         StringOutput loginOutput = new StringOutput();
         engine.render("veriport/login.jte",
