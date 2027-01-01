@@ -27,6 +27,7 @@ class OrderTemplateTest {
                 "0700000000",
                 "Chocolate cake",
                 "UGX 24,500",
+                "UGX 20000",
                 "Dec 30, 2026",
                 "Not scheduled",
                 "Pending",
@@ -61,7 +62,7 @@ class OrderTemplateTest {
         StringOutput formOutput = new StringOutput();
         engine.render("veriport/order-form.jte",
                 Map.of(
-                        "form", new OrderForm("Example customer", "0700000000", null, null, "", new BigDecimal("24500")),
+                        "form", new OrderForm("Example customer", "0700000000", null, null, "", new BigDecimal("50000"), new BigDecimal("30000")),
                         "editing", false,
                         "orderId", 0L,
                         "formAction", "/orders",
@@ -83,6 +84,7 @@ class OrderTemplateTest {
                                 "0700000000",
                                 "Chocolate cake",
                                 "UGX 24,500",
+                                "UGX 20000",
                                 "30-Dec-2026",
                                 "02-Jan-2027",
                                 "Pending",

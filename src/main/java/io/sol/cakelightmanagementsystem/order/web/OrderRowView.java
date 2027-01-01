@@ -16,6 +16,7 @@ public record OrderRowView(
         String contactPhone,
         String cakeDetails,
         String priceFormatted,
+        String depositFormatted,
         String orderDateFormatted,
         String deliveryDateFormatted,
         String statusDisplayName,
@@ -36,7 +37,7 @@ public record OrderRowView(
             String statusBadgeClass,
             List<StatusOption> nextStatuses
     ) {
-        this(id, customerName, contactPhone, "", "—", orderDateFormatted, deliveryDateFormatted,
+        this(id, customerName, contactPhone, "", "—","-", orderDateFormatted, deliveryDateFormatted,
                 statusDisplayName, statusBadgeClass, false, nextStatuses);
     }
 
@@ -52,7 +53,7 @@ public record OrderRowView(
             boolean isOverdue,
             List<StatusOption> nextStatuses
     ) {
-        this(id, customerName, contactPhone, cakeDetails, "—", orderDateFormatted, deliveryDateFormatted,
+        this(id, customerName, contactPhone, cakeDetails, "—", "—",orderDateFormatted, deliveryDateFormatted,
                 statusDisplayName, statusBadgeClass, isOverdue, nextStatuses);
     }
 
@@ -81,6 +82,7 @@ public record OrderRowView(
                 order.getContactPhone(),
                 order.getCakeDetails() != null ? order.getCakeDetails() : "",
                 formatPrice(order.getPrice()),
+                formatPrice(order.getDeposit()),
                 orderDate,
                 deliveryDate,
                 formatStatus(order.getStatus()),

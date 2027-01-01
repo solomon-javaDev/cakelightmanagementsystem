@@ -35,6 +35,7 @@ public class Order {
     @Column(name = "order_date", nullable = false)
     private LocalDate orderDate;
 
+    @NotNull(message = "Delivery date required")
     @Column(name = "delivery_date")
     private LocalDate deliveryDate;
 
@@ -58,12 +59,22 @@ public class Order {
     @Column(name = "price", precision = 12, scale = 2)
     private BigDecimal price;
 
+    @Column(name = "deposit", precision = 12, scale = 2)
+    private BigDecimal deposit;
+
+    @Column(name = "balance", precision = 12, scale = 2)
+    private BigDecimal balance;
+
+
     public LocalDate getDueDate() {
         return deliveryDate != null ? deliveryDate : orderDate;
     }
 
     @PrePersist
     public void prePersist() {
+        BigDecimal safePrice = this.price != null ? this.price : BigDecimal.ZERO;
+        BigDecimal safeDeposit = this.deposit != null ? this.deposit : BigDecimal.ZERO;
+        this.balance = safePrice.subtract(safeDeposit);
         if (createdAt == null) {
             createdAt = LocalDateTime.now();
         }

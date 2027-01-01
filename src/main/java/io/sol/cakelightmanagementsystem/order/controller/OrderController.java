@@ -111,7 +111,7 @@ public class OrderController {
     @GetMapping("/orders/new")
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public String newOrderForm(@RequestParam(defaultValue = "false") boolean created, Model model) {
-        addFormModel(model, new OrderForm("", "", LocalDate.now(), null, "", null), false, null, Map.of());
+        addFormModel(model, new OrderForm("", "", LocalDate.now(), null, "", null, null), false, null, Map.of());
         model.addAttribute("successMessage", created ? "Order created successfully." : "");
         return "veriport/order-form";
     }
@@ -148,7 +148,8 @@ public class OrderController {
                 order.getOrderDate(),
                 order.getDeliveryDate(),
                 order.getCakeDetails(),
-                order.getPrice());
+                order.getPrice(),
+                order.getDeposit());
         addFormModel(model, form, true, id, Map.of());
         model.addAttribute("successMessage", "");
         return "veriport/order-form";

@@ -45,7 +45,10 @@
       <div class="main">
         <div class="topbar-mobile">
           <a class="brand" href="/orders"><span class="mark" aria-hidden="true">${model.brandMark()}</span><span>${model.brand()}</span></a>
-          <div class="grow" style="display:flex; align-items:center; gap:8px;">
+          <div class="grow" style="display:flex; align-items:center; justify-content:flex-end; gap:8px;">
+            @if(model.canCreate())
+              <a class="btn btn-primary" href="/orders/new" aria-label="Add order">Add order</a>
+            @endif
             <button class="bell-btn" type="button" popovertarget="notifications-popover" aria-label="Notifications">
               <span>🔔</span>
               @if(model.unreadNotificationCount() > 0)
@@ -161,6 +164,7 @@
                             <div class="notes-text">${order.cakeDetails().isEmpty() ? "—" : order.cakeDetails()}</div>
                           </td>
                           <td class="tabular">${order.priceFormatted()}</td>
+                          <td class="tabular">${order.depositFormatted()}</td>
                           <td class="muted">${order.contactPhone()}</td>
                           <td class="muted tabular">${order.orderDateFormatted()}</td>
                           <td class="muted tabular">
@@ -257,6 +261,7 @@
                             <div class="notes-text">${order.cakeDetails().isEmpty() ? "—" : order.cakeDetails()}</div>
                           </td>
                           <td class="tabular">${order.priceFormatted()}</td>
+                          <td class="tabular">${order.depositFormatted()}</td>
                           <td class="muted">${order.contactPhone()}</td>
                           <td class="muted tabular">${order.orderDateFormatted()}</td>
                           <td class="muted tabular">${order.deliveryDateFormatted()}</td>

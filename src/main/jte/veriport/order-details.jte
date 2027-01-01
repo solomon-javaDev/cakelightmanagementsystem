@@ -45,6 +45,7 @@
               <dl class="deflist">
                 <div><dt>Contact phone</dt><dd>${order.contactPhone()}</dd></div>
                 <div><dt>Price</dt><dd class="tabular">${order.priceFormatted()}</dd></div>
+                <div><dt>Price</dt><dd class="tabular">${order.depositFormatted()}</dd></div>
                 <div><dt>Order date</dt><dd class="tabular">${order.orderDateFormatted()}</dd></div>
                 <div><dt>Delivery date</dt><dd class="tabular">${order.deliveryDateFormatted()}</dd></div>
                 <div><dt>Status</dt><dd><span class="${order.statusBadgeClass()}">${order.statusDisplayName()}</span></dd></div>

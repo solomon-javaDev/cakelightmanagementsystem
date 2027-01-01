@@ -24,15 +24,17 @@ public record OrderForm(
 
         String cakeDetails,
 
-        @DecimalMin(value = "0.00", message = "Price cannot be negative")
-        BigDecimal price
+        @DecimalMin(value = "0", message = "Price cannot be negative")
+        BigDecimal price,
+
+        BigDecimal deposit
 ) {
     public OrderForm(String customerName, String contactPhone, LocalDate orderDate, LocalDate deliveryDate) {
-        this(customerName, contactPhone, orderDate, deliveryDate, "", null);
+        this(customerName, contactPhone, orderDate, deliveryDate, "", null, null);
     }
 
     public OrderForm(String customerName, String contactPhone, LocalDate orderDate, LocalDate deliveryDate,
                      String cakeDetails) {
-        this(customerName, contactPhone, orderDate, deliveryDate, cakeDetails, null);
+        this(customerName, contactPhone, orderDate, deliveryDate, cakeDetails, null, null);
     }
 }
