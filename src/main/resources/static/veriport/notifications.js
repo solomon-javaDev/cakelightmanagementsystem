@@ -91,8 +91,9 @@
 }
 
     function markAllNotificationsRead() {
-    const csrfToken = "${csrf.getOrDefault("_csrf", "")}";
-    const csrfParam = "${csrf.getOrDefault("_csrf_parameter", "_csrf")}";
+    const csrfInput = document.querySelector('input[name="_csrf"]');
+    const csrfToken = csrfInput ? csrfInput.value : '';
+    const csrfParam = csrfInput ? csrfInput.name : '_csrf';
     const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
     let body = '';
 
