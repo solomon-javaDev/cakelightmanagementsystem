@@ -43,7 +43,7 @@ public class NotificationService {
         String finalActorName = actorName;
 
         List<Notification> notifications = staffUsers.stream()
-                .filter(u -> finalActorId == null || !u.getId().equals(finalActorId))
+                .filter(u -> !u.getId().equals(finalActorId))
                 .map(targetUser -> Notification.builder()
                         .orderId(orderId)
                         .event(event.name())

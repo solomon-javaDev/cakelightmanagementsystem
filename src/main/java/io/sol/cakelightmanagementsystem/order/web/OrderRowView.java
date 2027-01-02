@@ -22,7 +22,11 @@ public record OrderRowView(
         String statusDisplayName,
         String statusBadgeClass,
         boolean isOverdue,
-        List<StatusOption> nextStatuses
+        List<StatusOption> nextStatuses,
+        String statusValue,
+        String balanceFormatted,
+        boolean balanceCleared,
+        boolean canUndo
 ) {
     private static final DateTimeFormatter DATE_FORMATTER =
             DateTimeFormatter.ofPattern("dd-MMM-yyyy");
@@ -37,8 +41,27 @@ public record OrderRowView(
             String statusBadgeClass,
             List<StatusOption> nextStatuses
     ) {
-        this(id, customerName, contactPhone, "", "—","-", orderDateFormatted, deliveryDateFormatted,
-                statusDisplayName, statusBadgeClass, false, nextStatuses);
+        this(id, customerName, contactPhone, "", "—", "—", orderDateFormatted, deliveryDateFormatted,
+                statusDisplayName, statusBadgeClass, false, nextStatuses, "", "—", false, false);
+    }
+
+    public OrderRowView(
+            Long id,
+            String customerName,
+            String contactPhone,
+            String cakeDetails,
+            String priceFormatted,
+            String depositFormatted,
+            String orderDateFormatted,
+            String deliveryDateFormatted,
+            String statusDisplayName,
+            String statusBadgeClass,
+            boolean isOverdue,
+            List<StatusOption> nextStatuses
+    ) {
+        this(id, customerName, contactPhone, cakeDetails, priceFormatted, depositFormatted,
+                orderDateFormatted, deliveryDateFormatted, statusDisplayName, statusBadgeClass,
+                isOverdue, nextStatuses, "", "—", false, false);
     }
 
     public OrderRowView(
@@ -53,8 +76,8 @@ public record OrderRowView(
             boolean isOverdue,
             List<StatusOption> nextStatuses
     ) {
-        this(id, customerName, contactPhone, cakeDetails, "—", "—",orderDateFormatted, deliveryDateFormatted,
-                statusDisplayName, statusBadgeClass, isOverdue, nextStatuses);
+        this(id, customerName, contactPhone, cakeDetails, "—", "—", orderDateFormatted, deliveryDateFormatted,
+                statusDisplayName, statusBadgeClass, isOverdue, nextStatuses, "", "—", false, false);
     }
 
     public static OrderRowView fromDomain(Order order) {
@@ -92,7 +115,11 @@ public record OrderRowView(
                         ? List.of()
                         : order.getStatus().allowedTransitions().stream()
                                 .map(status -> new StatusOption(status.name(), formatStatus(status)))
-                                .toList()
+                                .toList(),
+                order.getStatus() == null ? "" : order.getStatus().name(),
+                order.isBalanceSettled() ? "Cleared" : formatPrice(order.getBalance()),
+                order.isBalanceSettled(),
+                order.getPreviousStatus() != null
         );
     }
 

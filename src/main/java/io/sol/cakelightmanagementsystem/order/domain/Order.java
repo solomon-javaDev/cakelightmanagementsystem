@@ -65,6 +65,26 @@ public class Order {
     @Column(name = "balance", precision = 12, scale = 2)
     private BigDecimal balance;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "previous_status", length = 50)
+    private OrderStatus previousStatus;
+
+    @Column(name = "balance_cleared", nullable = false)
+    private boolean balanceCleared;
+
+    @Column(name = "balance_cleared_at")
+    private LocalDateTime balanceClearedAt;
+
+    public BigDecimal getBalance() {
+        BigDecimal total = price != null ? price : BigDecimal.ZERO;
+        BigDecimal paid = deposit != null ? deposit : BigDecimal.ZERO;
+        return total.subtract(paid).max(BigDecimal.ZERO);
+    }
+
+    public boolean isBalanceSettled() {
+        return balanceCleared || (price != null && getBalance().signum() == 0);
+    }
+
 
     public LocalDate getDueDate() {
         return deliveryDate != null ? deliveryDate : orderDate;
@@ -72,9 +92,7 @@ public class Order {
 
     @PrePersist
     public void prePersist() {
-        BigDecimal safePrice = this.price != null ? this.price : BigDecimal.ZERO;
-        BigDecimal safeDeposit = this.deposit != null ? this.deposit : BigDecimal.ZERO;
-        this.balance = safePrice.subtract(safeDeposit);
+        refreshBalance();
         if (createdAt == null) {
             createdAt = LocalDateTime.now();
         }
@@ -92,5 +110,10 @@ public class Order {
     @PreUpdate
     public void preUpdate() {
         updatedAt = LocalDateTime.now();
+        refreshBalance();
+    }
+
+    private void refreshBalance() {
+        this.balance = getBalance();
     }
 }

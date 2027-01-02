@@ -12,7 +12,7 @@ public enum OrderStatus {
 
     public Set<OrderStatus> allowedTransitions() {
         return switch (this) {
-            case PENDING -> Set.of(CONFIRMED, CANCELLED);
+            case PENDING -> Set.of(CONFIRMED);
             case CONFIRMED -> Set.of(IN_PRODUCTION, CANCELLED);
             case IN_PRODUCTION -> Set.of(READY, CANCELLED);
             case READY -> Set.of(DELIVERED);

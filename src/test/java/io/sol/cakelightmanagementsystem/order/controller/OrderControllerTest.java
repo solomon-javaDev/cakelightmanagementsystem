@@ -222,6 +222,7 @@ class OrderControllerTest {
                 .build();
         OrderService orderService = mock(OrderService.class);
         when(orderService.getOrderById(17L)).thenReturn(java.util.Optional.of(order));
+        when(orderService.getAllOrders()).thenReturn(List.of(order));
         ExtendedModelMap model = new ExtendedModelMap();
 
         String view = new OrderController(orderService).orderDetails(17L, model);

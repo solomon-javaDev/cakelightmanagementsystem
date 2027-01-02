@@ -87,11 +87,19 @@
                   @endif
                 </div>
                 <div class="field">
-                  <label class="label" for="price">Price <span class="muted">(optional, UGX)</span></label>
-                  <input id="price" name="price" type="number" min="0" step="0.01"
+                  <label class="label" for="price">Price (UGX)</label>
+                  <input id="price" name="price" type="number" min="0.01" step="0.01" required
                          value="${form.price() == null ? "" : form.price().toPlainString()}">
                   @if(errors.containsKey("price"))
                     <span class="hint" role="alert">${errors.get("price")}</span>
+                  @endif
+                </div>
+                <div class="field">
+                  <label class="label" for="deposit">Deposit (UGX) <span class="muted">(optional)</span></label>
+                  <input id="deposit" name="deposit" type="number" min="0" step="0.01"
+                         value="${form.deposit() == null ? "" : form.deposit().toPlainString()}">
+                  @if(errors.containsKey("deposit"))
+                    <span class="hint" role="alert">${errors.get("deposit")}</span>
                   @endif
                 </div>
                 <div class="field">

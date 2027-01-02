@@ -14,7 +14,9 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -94,6 +96,35 @@ class OrderServiceTest {
                 contains("Confirmed"),
                 eq("baker@cakelight.com")
         );
+    }
+
+    @Test
+    void shouldUndoOnlyTheMostRecentStatusTransition() {
+        Order order = orderWithStatus(OrderStatus.PENDING);
+        when(orderRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        orderService.updateOrderStatus(1L, OrderStatus.CONFIRMED);
+        orderService.updateOrderStatus(1L, OrderStatus.IN_PRODUCTION);
+
+        Order undone = orderService.undoLastStatusChange(1L);
+
+        assertEquals(OrderStatus.CONFIRMED, undone.getStatus());
+        assertNull(undone.getPreviousStatus());
+    }
+
+    @Test
+    void shouldMarkBalanceClearedAfterDeliveryWithoutChangingCalculatedBalance() {
+        Order order = orderWithStatus(OrderStatus.DELIVERED);
+        order.setPrice(new BigDecimal("80000"));
+        order.setDeposit(new BigDecimal("50000"));
+        when(orderRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Order cleared = orderService.markBalanceCleared(1L);
+
+        assertTrue(cleared.isBalanceCleared());
+        assertNotNull(cleared.getBalanceClearedAt());
+        assertEquals(new BigDecimal("30000"), cleared.getBalance());
     }
 
     @Test

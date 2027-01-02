@@ -68,6 +68,7 @@
           <div class="topbar">
             <h1>Orders</h1>
             <span class="muted tabular">${model.recordCount()}</span>
+            <a class="range-btn ${"all".equals(model.activeRange()) ? "active" : ""}" href="/orders?range=all">ALL</a>
             <div class="grow">
               <div class="bell-wrap">
                 <button class="bell-btn" type="button" popovertarget="notifications-popover" id="bell-toggle" aria-label="Notifications">
@@ -101,9 +102,9 @@
                   <input type="hidden" name="status" value="${model.activeStatus()}">
                 @endif
                 <label for="custom-from" class="muted text-xs">From:</label>
-                <input id="custom-from" type="date" name="from" value="${model.fromDate().toString()}" required>
+                <input id="custom-from" type="date" name="from" value="${"custom".equals(model.activeRange()) ? model.fromDate().toString() : ""}" required>
                 <label for="custom-to" class="muted text-xs">To:</label>
-                <input id="custom-to" type="date" name="to" value="${model.toDate().toString()}" required>
+                <input id="custom-to" type="date" name="to" value="${"custom".equals(model.activeRange()) ? model.toDate().toString() : ""}" required>
                 <button class="btn" type="submit">Filter</button>
               </form>
             </div>
@@ -119,7 +120,7 @@
 
             <!-- BLOCK 2: Due Orders -->
             <div class="section-heading">
-              <h2>Due (${model.dueOrders().size()})</h2>
+              <h2>${"all".equals(model.activeRange()) ? "Orders" : "Due"} (${model.dueOrders().size()})</h2>
               <span class="muted text-xs">Range: ${model.rangeLabel()} • Overdue orders stay on top</span>
             </div>
 
@@ -135,11 +136,13 @@
                       <col style="width: 6%">
                       <col style="width: 15%">
                       <col style="width: 20%">
-                      <col style="width: 10%">
-                      <col style="width: 12%">
-                      <col style="width: 10%">
-                      <col style="width: 10%">
                       <col style="width: 9%">
+                      <col style="width: 9%">
+                      <col style="width: 9%">
+                      <col style="width: 11%">
+                      <col style="width: 9%">
+                      <col style="width: 9%">
+                      <col style="width: 8%">
                       <col style="width: 8%">
                     </colgroup>
                     <thead>
@@ -148,6 +151,8 @@
                         <th class="pin" scope="col">Customer</th>
                         <th scope="col">Cake description</th>
                         <th scope="col">Price</th>
+                        <th scope="col">Deposit</th>
+                        <th scope="col">Balance</th>
                         <th scope="col">Contact phone</th>
                         <th scope="col">Order date</th>
                         <th scope="col">Due date</th>
@@ -165,6 +170,7 @@
                           </td>
                           <td class="tabular">${order.priceFormatted()}</td>
                           <td class="tabular">${order.depositFormatted()}</td>
+                          <td class="tabular">${order.balanceFormatted()}</td>
                           <td class="muted">${order.contactPhone()}</td>
                           <td class="muted tabular">${order.orderDateFormatted()}</td>
                           <td class="muted tabular">
@@ -175,7 +181,8 @@
                           </td>
                           <td>
                             <span class="${order.statusBadgeClass()}">${order.statusDisplayName()}</span>
-                            @if(model.canProcess() && !order.nextStatuses().isEmpty())
+                            @if(model.canProcess() && !order.nextStatuses().isEmpty()
+                                    && (!"PENDING".equals(order.statusValue()) || model.canConfirm()))
                               <form action="/orders/${order.id()}/status" method="post" style="margin-top: 4px;">
                                 @for(var field : csrf.entrySet())
                                   <input type="hidden" name="${field.getKey()}" value="${field.getValue()}">
@@ -186,7 +193,7 @@
                                     <option value="${nextStatus.value()}">${nextStatus.label()}</option>
                                   @endfor
                                 </select>
-                                <button class="btn" type="submit">Update</button>
+                                <button class="btn" type="submit">Progress</button>
                               </form>
                             @endif
                           </td>
@@ -194,6 +201,14 @@
                             <div class="row-between">
                               @if(model.canEdit())
                                 <a class="btn" href="/orders/${order.id()}/edit">Edit</a>
+                              @endif
+                              @if(model.canProcess() && order.canUndo())
+                                <form action="/orders/${order.id()}/undo-status" method="post">
+                                  @for(var field : csrf.entrySet())
+                                    <input type="hidden" name="${field.getKey()}" value="${field.getValue()}">
+                                  @endfor
+                                  <button class="btn" type="submit">Undo</button>
+                                </form>
                               @endif
                               @if(model.canDelete())
                                 <form action="/orders/${order.id()}/delete" method="post">
@@ -232,11 +247,13 @@
                       <col style="width: 6%">
                       <col style="width: 15%">
                       <col style="width: 20%">
-                      <col style="width: 10%">
-                      <col style="width: 12%">
-                      <col style="width: 10%">
-                      <col style="width: 10%">
                       <col style="width: 9%">
+                      <col style="width: 9%">
+                      <col style="width: 9%">
+                      <col style="width: 11%">
+                      <col style="width: 9%">
+                      <col style="width: 9%">
+                      <col style="width: 8%">
                       <col style="width: 8%">
                     </colgroup>
                     <thead>
@@ -245,6 +262,8 @@
                         <th class="pin" scope="col">Customer</th>
                         <th scope="col">Cake description</th>
                         <th scope="col">Price</th>
+                        <th scope="col">Deposit</th>
+                        <th scope="col">Balance</th>
                         <th scope="col">Contact phone</th>
                         <th scope="col">Order date</th>
                         <th scope="col">Due date</th>
@@ -262,12 +281,14 @@
                           </td>
                           <td class="tabular">${order.priceFormatted()}</td>
                           <td class="tabular">${order.depositFormatted()}</td>
+                          <td class="tabular">${order.balanceFormatted()}</td>
                           <td class="muted">${order.contactPhone()}</td>
                           <td class="muted tabular">${order.orderDateFormatted()}</td>
                           <td class="muted tabular">${order.deliveryDateFormatted()}</td>
                           <td>
                             <span class="${order.statusBadgeClass()}">${order.statusDisplayName()}</span>
-                            @if(model.canProcess() && !order.nextStatuses().isEmpty())
+                            @if(model.canProcess() && !order.nextStatuses().isEmpty()
+                                    && (!"PENDING".equals(order.statusValue()) || model.canConfirm()))
                               <form action="/orders/${order.id()}/status" method="post" style="margin-top: 4px;">
                                 @for(var field : csrf.entrySet())
                                   <input type="hidden" name="${field.getKey()}" value="${field.getValue()}">
@@ -278,7 +299,7 @@
                                     <option value="${nextStatus.value()}">${nextStatus.label()}</option>
                                   @endfor
                                 </select>
-                                <button class="btn" type="submit">Update</button>
+                                <button class="btn" type="submit">Progress</button>
                               </form>
                             @endif
                           </td>
@@ -286,6 +307,14 @@
                             <div class="row-between">
                               @if(model.canEdit())
                                 <a class="btn" href="/orders/${order.id()}/edit">Edit</a>
+                              @endif
+                              @if(model.canProcess() && order.canUndo())
+                                <form action="/orders/${order.id()}/undo-status" method="post">
+                                  @for(var field : csrf.entrySet())
+                                    <input type="hidden" name="${field.getKey()}" value="${field.getValue()}">
+                                  @endfor
+                                  <button class="btn" type="submit">Undo</button>
+                                </form>
                               @endif
                               @if(model.canDelete())
                                 <form action="/orders/${order.id()}/delete" method="post">

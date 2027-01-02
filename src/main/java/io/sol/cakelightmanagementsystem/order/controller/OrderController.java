@@ -15,6 +15,7 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -29,6 +30,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAdjusters;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.util.*;
 
 @Controller
@@ -70,14 +72,22 @@ public class OrderController {
 
     private String renderOrders(String range, String from, String to, String status, String result,
                                 Model model, HttpSession session) {
-        if (range == null && from == null && to == null && status == null && session != null) {
+        boolean allRequested = "all".equalsIgnoreCase(range);
+        if (allRequested) {
+            from = null;
+            to = null;
+        } else if (range == null && from == null && to == null && status == null && session != null) {
             OrderFilterPreferences preferences = (OrderFilterPreferences) session.getAttribute("orderFilterPreferences");
             if (preferences != null) {
                 range = preferences.range();
                 from = preferences.from();
                 to = preferences.to();
                 status = preferences.status();
+            } else {
+                range = "all";
             }
+        } else if (range == null) {
+            range = "all";
         }
         List<Order> domainOrders = orderService.getAllOrders();
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -96,15 +106,34 @@ public class OrderController {
     }
 
     public String getOrders(String result, Model model) {
-        return getOrders("today", null, null, null, result, model);
+        return getOrders("all", null, null, null, result, model);
     }
 
     @GetMapping("/orders/{id}")
     @PreAuthorize("hasAuthority('ORDER_VIEW_ALL')")
-    public String orderDetails(@PathVariable Long id, Model model) {
-        model.addAttribute("order", OrderRowView.fromDomain(getOrderOrThrow(id)));
-        model.addAttribute("canEdit", hasAuthority(
-                SecurityContextHolder.getContext().getAuthentication(), "ORDER_EDIT"));
+    public String orderDetails(@PathVariable Long id, Model model, HttpSession session) {
+        return showOrderDetails(id, model, session);
+    }
+
+    public String orderDetails(Long id, Model model) {
+        return showOrderDetails(id, model, null);
+    }
+
+    private String showOrderDetails(Long id, Model model, HttpSession session) {
+        Order order = getOrderOrThrow(id);
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        OrderFilterPreferences preferences = session == null
+                ? null
+                : (OrderFilterPreferences) session.getAttribute("orderFilterPreferences");
+        model.addAttribute("order", OrderRowView.fromDomain(order));
+        model.addAttribute("canEdit", hasAuthority(authentication, "ORDER_EDIT"));
+        model.addAttribute("canProcess", hasAuthority(authentication, "ORDER_PROCESS"));
+        model.addAttribute("canConfirm", canConfirm(authentication));
+        model.addAttribute("canClearBalance", hasAuthority(authentication, "ORDER_PROCESS")
+                && order.getStatus() == OrderStatus.DELIVERED
+                && !order.isBalanceCleared()
+                && order.getBalance().signum() > 0);
+        model.addAttribute("nextOrderId", findNextOrderId(order.getId(), preferences));
         return "veriport/order-details";
     }
 
@@ -121,6 +150,7 @@ public class OrderController {
     public String createOrder(@Valid @ModelAttribute("form") OrderForm form,
                               BindingResult bindingResult,
                               Model model) {
+        validateDeposit(form, bindingResult);
         if (bindingResult.hasErrors()) {
             addFormModel(model, form, false, null, fieldErrors(bindingResult));
             model.addAttribute("successMessage", "");
@@ -134,6 +164,7 @@ public class OrderController {
                 form.deliveryDate(),
                 form.cakeDetails(),
                 form.price(),
+                form.deposit(),
                 null);
         return "redirect:/orders/new?created=true";
     }
@@ -161,6 +192,7 @@ public class OrderController {
                               @Valid @ModelAttribute("form") OrderForm form,
                               BindingResult bindingResult,
                               Model model) {
+        validateDeposit(form, bindingResult);
         if (bindingResult.hasErrors()) {
             addFormModel(model, form, true, id, fieldErrors(bindingResult));
             model.addAttribute("successMessage", "");
@@ -175,6 +207,7 @@ public class OrderController {
                 form.deliveryDate(),
                 form.cakeDetails(),
                 form.price(),
+                form.deposit(),
                 null);
         return "redirect:/orders?result=updated";
     }
@@ -189,8 +222,35 @@ public class OrderController {
     @PostMapping("/orders/{id}/status")
     @PreAuthorize("hasAuthority('ORDER_PROCESS')")
     public String updateOrderStatus(@PathVariable Long id, @RequestParam OrderStatus status) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (status == OrderStatus.CONFIRMED && !canConfirm(authentication)) {
+            throw new AccessDeniedException("Only Sales, Managers, and Owners can confirm orders");
+        }
         orderService.updateOrderStatus(id, status);
         return "redirect:/orders?result=status-updated";
+    }
+
+    @PostMapping("/orders/{id}/undo-status")
+    @PreAuthorize("hasAuthority('ORDER_PROCESS')")
+    public String undoOrderStatus(@PathVariable Long id) {
+        orderService.undoLastStatusChange(id);
+        return "redirect:/orders?result=status-undone";
+    }
+
+    @PostMapping("/orders/{id}/balance-cleared")
+    @PreAuthorize("hasAuthority('ORDER_PROCESS')")
+    public String clearOrderBalance(@PathVariable Long id) {
+        orderService.markBalanceCleared(id);
+        return "redirect:/orders?result=balance-cleared";
+    }
+
+    @GetMapping("/orders/{id}/next")
+    @PreAuthorize("hasAuthority('ORDER_VIEW_ALL')")
+    public String nextOrder(@PathVariable Long id, HttpSession session) {
+        OrderFilterPreferences preferences =
+                (OrderFilterPreferences) session.getAttribute("orderFilterPreferences");
+        Long nextId = findNextOrderId(id, preferences);
+        return nextId == null ? "redirect:/orders" : "redirect:/orders/" + nextId;
     }
 
     private OrderDashboardViewModel buildDashboard(
@@ -261,7 +321,6 @@ public class OrderController {
                     .filter(o -> o.getStatus() == OrderStatus.READY)
                     .sorted(Comparator.comparing((Order o) -> o.getUpdatedAt() != null ? o.getUpdatedAt() : o.getCreatedAt(),
                             Comparator.nullsLast(Comparator.reverseOrder())))
-                    .limit(50)
                     .forEach(o -> readyRows.add(OrderRowView.fromDomain(o, today)));
         }
 
@@ -314,6 +373,7 @@ public class OrderController {
                 hasAuthority(authentication, "ORDER_EDIT"),
                 hasAuthority(authentication, "ORDER_DELETE"),
                 hasAuthority(authentication, "ORDER_PROCESS"),
+                canConfirm(authentication),
                 feedbackMessage,
                 stats,
                 dueRows,
@@ -330,8 +390,9 @@ public class OrderController {
     }
 
     private DateRangeResult resolveDateRange(LocalDate today, String rangeParam, String fromParam, String toParam) {
-        String range = rangeParam != null ? rangeParam.trim().toLowerCase() : "today";
+        String range = rangeParam != null ? rangeParam.trim().toLowerCase() : "all";
         return switch (range) {
+            case "all" -> new DateRangeResult("all", "All orders", LocalDate.MIN, LocalDate.MAX);
             case "next_3_days", "next3days" -> new DateRangeResult("next_3_days", "Next 3 days", today, today.plusDays(2));
             case "this_week", "thisweek" -> new DateRangeResult("this_week", "This week",
                     today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
@@ -356,6 +417,58 @@ public class OrderController {
 
     private record OrderFilterPreferences(String range, String from, String to, String status)
             implements Serializable {
+    }
+
+    private Long findNextOrderId(Long currentId, OrderFilterPreferences preferences) {
+        String range = preferences == null ? "all" : preferences.range();
+        String from = preferences == null ? null : preferences.from();
+        String to = preferences == null ? null : preferences.to();
+        OrderStatus status = parseStatus(preferences == null ? null : preferences.status());
+        DateRangeResult dates = resolveDateRange(LocalDate.now(), range, from, to);
+        List<Order> filtered = orderService.getAllOrders().stream()
+                .filter(order -> status == null || order.getStatus() == status)
+                .toList();
+        List<Order> overdue = filtered.stream()
+                .filter(order -> isOverdue(order, LocalDate.now()))
+                .sorted(Comparator.comparing(Order::getDueDate))
+                .toList();
+        Set<Long> overdueIds = overdue.stream().map(Order::getId).collect(java.util.stream.Collectors.toSet());
+        List<Order> due = filtered.stream()
+                .filter(order -> !overdueIds.contains(order.getId()))
+                .filter(order -> order.getStatus() != OrderStatus.READY)
+                .filter(order -> "all".equals(dates.rangeKey())
+                        || isDateInRange(order.getDueDate(), dates.fromDate(), dates.toDate()))
+                .sorted(Comparator.comparing(Order::getDueDate, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        List<Order> ready = filtered.stream()
+                .filter(order -> order.getStatus() == OrderStatus.READY)
+                .sorted(Comparator.comparing((Order order) ->
+                                order.getUpdatedAt() != null ? order.getUpdatedAt() : order.getCreatedAt(),
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+        List<Order> visibleOrders = new ArrayList<>(overdue);
+        visibleOrders.addAll(due);
+        visibleOrders.addAll(ready);
+        for (int i = 0; i < visibleOrders.size() - 1; i++) {
+            if (Objects.equals(visibleOrders.get(i).getId(), currentId)) {
+                return visibleOrders.get(i + 1).getId();
+            }
+        }
+        return null;
+    }
+
+    private void validateDeposit(OrderForm form, BindingResult bindingResult) {
+        if (form.price() != null && form.deposit() != null
+                && form.deposit().compareTo(form.price()) > 0) {
+            bindingResult.rejectValue("deposit", "deposit.exceedsPrice",
+                    "Deposit cannot exceed the order price");
+        }
+    }
+
+    private boolean canConfirm(Authentication authentication) {
+        return hasAuthority(authentication, "ROLE_SALES")
+                || hasAuthority(authentication, "ROLE_MANAGER")
+                || hasAuthority(authentication, "ROLE_OWNER");
     }
 
     private boolean isOverdue(Order order, LocalDate today) {
@@ -464,6 +577,8 @@ public class OrderController {
             case "updated" -> "Order details updated.";
             case "deleted" -> "Order moved to deleted records.";
             case "status-updated" -> "Order status updated.";
+            case "status-undone" -> "Last status change undone.";
+            case "balance-cleared" -> "Order balance marked as cleared.";
             default -> "";
         };
     }

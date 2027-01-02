@@ -18,6 +18,7 @@ public record OrderDashboardViewModel(
         boolean canEdit,
         boolean canDelete,
         boolean canProcess,
+        boolean canConfirm,
         String feedbackMessage,
         List<StatusStat> stats,
         List<OrderRowView> dueOrders,
@@ -49,7 +50,7 @@ public record OrderDashboardViewModel(
     ) {
         this(
                 brand, brandMark, userName, userRole, userInitials, activeNav, recordCount,
-                canCreate, canEdit, canDelete, canProcess, feedbackMessage, stats,
+                canCreate, canEdit, canDelete, canProcess, false, feedbackMessage, stats,
                 orders, List.of(), orders, "today", "Today", LocalDate.now(), LocalDate.now(), null,
                 0, List.of()
         );

@@ -4,6 +4,8 @@ import gg.jte.ContentType;
 import gg.jte.TemplateEngine;
 import gg.jte.output.StringOutput;
 import gg.jte.resolve.DirectoryCodeResolver;
+import io.sol.cakelightmanagementsystem.order.domain.Order;
+import io.sol.cakelightmanagementsystem.order.domain.OrderStatus;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -12,8 +14,31 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class OrderTemplateTest {
+
+    @Test
+    void shouldDisplayOutstandingBalanceAndClearedSettlement() {
+        Order order = Order.builder()
+                .id(3L)
+                .customerName("Example")
+                .contactPhone("0700000000")
+                .orderDate(java.time.LocalDate.now())
+                .status(OrderStatus.DELIVERED)
+                .price(new BigDecimal("80000"))
+                .deposit(new BigDecimal("50000"))
+                .build();
+
+        assertEquals("UGX 30,000", OrderRowView.fromDomain(order).balanceFormatted());
+
+        order.setBalanceCleared(true);
+        assertEquals("Cleared", OrderRowView.fromDomain(order).balanceFormatted());
+
+        order.setBalanceCleared(false);
+        order.setDeposit(new BigDecimal("80000"));
+        assertEquals("Cleared", OrderRowView.fromDomain(order).balanceFormatted());
+    }
 
     @Test
     void shouldRenderOrdersDashboardAndCreateForm() {
@@ -91,7 +116,12 @@ class OrderTemplateTest {
                                 "badge badge-review",
                                 false,
                                 List.of()),
-                        "canEdit", true),
+                        "canEdit", true,
+                        "canProcess", true,
+                        "canConfirm", true,
+                        "canClearBalance", false,
+                        "nextOrderId", 18L,
+                        "csrf", Map.of()),
                 detailsOutput);
         assertTrue(detailsOutput.toString().contains("Order #17"));
         assertTrue(detailsOutput.toString().contains("UGX 24,500"));
