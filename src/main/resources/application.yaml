@@ -1,4 +1,7 @@
 spring:
+  config:
+    import:
+      - "file:./.env[.properties]"
   application:
     name: cakelightmanagementsystem
   docker:
@@ -11,9 +14,21 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+
+    show-sql: true
   flyway:
     out-of-order: true
-
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${SMTP_USERNAME}
+    password: ${SMTP_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enabled: true
 gg:
   jte:
     development-mode: true

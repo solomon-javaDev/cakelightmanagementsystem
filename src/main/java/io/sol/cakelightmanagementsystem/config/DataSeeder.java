@@ -28,6 +28,9 @@ public class DataSeeder implements ApplicationRunner {
     @Value("${APP_INITIAL_OWNER_EMAIL:}")
     private String email;
 
+    @Value("${APP_INITIAL_OWNER_NAME}")
+    private String fullName;
+
     @Value("${APP_INITIAL_OWNER_PASSWORD:}")
     private String password;
 
@@ -42,11 +45,15 @@ public class DataSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) throws Exception {
         if(email.isEmpty() || password.isEmpty()) {
             return;
+        }else if(userRepository.findByEmail(email).isPresent()) {
+            return;
         }
+
 
         User user = new User();
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(password));
+        user.setFullName(fullName);
         user.setRoles(new HashSet<Role>(
                 Set.of(
                         roleRepository.findByName("OWNER").orElseThrow()
